@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { DeliveryBadge, MenuSection } from "@/components/MenuSection";
+import { HeroShowcase } from "@/components/HeroShowcase";
 import { BUSINESS, DELIVERY_OPTIONS } from "@/lib/business";
 
 const ORDER_STEPS = [
@@ -160,32 +161,7 @@ export default function HomePage() {
             {/* Editorial Visual Showcase (Real Home of Suya Photography) */}
             <div className="relative lg:col-span-5">
               <div className="relative mx-auto max-w-md lg:max-w-none">
-                {/* Main featured platter photo */}
-                <div className="relative aspect-[4/4.3] overflow-hidden rounded-[2rem] border border-[#3d2e26] bg-[#1c1410] shadow-2xl">
-                  <Image
-                    src="/images/beef-suya.jpg"
-                    alt="Home of Suya charcoal-grilled Beef Suya platter with golden Masa, fresh red onions, cabbage, and tomatoes"
-                    fill
-                    preload
-                    sizes="(max-width: 1024px) 100vw, 42vw"
-                    className="object-cover"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#120d0a]/85 via-transparent to-[#120d0a]/15" />
-
-                  <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-3">
-                    <div>
-                      <span className="inline-block rounded-full bg-[#b91c2e] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
-                        House Favourite
-                      </span>
-                      <p className="mt-1.5 font-display text-xl font-semibold text-white">
-                        Smoky Suya &amp; Golden Masa
-                      </p>
-                      <p className="text-xs text-[#e0d2c2]">
-                        Lamb, Beef &amp; Chicken
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                <HeroShowcase />
 
                 {/* Inset floating Lamb Suya skewer detail card */}
                 <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-[#3d2e26] bg-[#1a120e]/95 p-3 shadow-xl backdrop-blur-md sm:absolute sm:-left-10 sm:top-8 sm:mt-0 sm:max-w-[235px]">
