@@ -50,15 +50,15 @@ interface Booking {
 
 const STATUS_CONFIG = {
   CONFIRMED: {
-    icon: <CheckCircle size={48} className="text-green-400" />,
+    icon: <CheckCircle size={48} className="text-[#1f7a4c]" />,
     label: "Booking Confirmed",
-    colour: "text-green-400",
+    colour: "text-[#1f7a4c]",
     bg: "bg-green-400/10 border-green-400/20",
   },
   PENDING: {
-    icon: <Clock size={48} className="text-brand-gold" />,
+    icon: <Clock size={48} className="text-[#915607]" />,
     label: "Awaiting Payment",
-    colour: "text-brand-gold",
+    colour: "text-[#915607]",
     bg: "bg-brand-gold/10 border-brand-gold/20",
   },
   CANCELLED: {
@@ -70,9 +70,9 @@ const STATUS_CONFIG = {
 } as const;
 
 const DELIVERY_ICONS: Record<string, React.ReactNode> = {
-  PICKUP: <MapPin size={16} className="text-brand-gold" />,
-  CARDIFF: <Truck size={16} className="text-brand-gold" />,
-  POSTAGE: <Package size={16} className="text-brand-gold" />,
+  PICKUP: <MapPin size={16} className="text-[#915607]" />,
+  CARDIFF: <Truck size={16} className="text-[#915607]" />,
+  POSTAGE: <Package size={16} className="text-[#915607]" />,
 };
 
 const DELIVERY_LABELS: Record<string, string> = {
@@ -109,20 +109,20 @@ export default function TrackRefPage({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <Loader2 size={32} className="animate-spin text-brand-gold" />
+      <div className="min-h-[70vh] bg-[#faf6f0] flex items-center justify-center">
+        <Loader2 size={32} className="animate-spin text-[#915607]" />
       </div>
     );
   }
 
   if (!booking) {
     return (
-      <main className="min-h-screen bg-white flex flex-col items-center justify-center gap-6 px-4 text-center">
+      <main className="min-h-[70vh] bg-[#faf6f0] flex flex-col items-center justify-center gap-6 px-4 text-center">
         <Flame size={40} className="text-gray-600" />
         <div>
           <p className="text-gray-900 font-bold text-xl mb-1">Booking not found</p>
-          <p className="text-gray-400 text-sm">
-            Reference <span className="font-mono text-gray-300">{ref}</span> doesn't exist.
+          <p className="text-[#6d5b4e] text-sm">
+            Reference <span className="font-mono text-[#4b3c31]">{ref}</span> doesn't exist.
           </p>
         </div>
         <Link href="/track" className="btn-primary px-6 py-3">Try Again</Link>
@@ -201,7 +201,7 @@ export default function TrackRefPage({
   }
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-[70vh] bg-[#faf6f0]">
       <div className="max-w-lg mx-auto px-4 py-10 space-y-6">
 
         {/* Back */}
@@ -211,19 +211,19 @@ export default function TrackRefPage({
         </Link>
 
         {/* Status card */}
-        <div className={`card p-6 border text-center space-y-3 ${statusCfg.bg}`}>
+        <div className={`rounded-3xl bg-white border border-[#e5d9c8] p-6 border text-center space-y-3 ${statusCfg.bg}`}>
           <div className="flex justify-center">{statusCfg.icon}</div>
           <p className={`font-black text-xl ${statusCfg.colour}`}>{statusCfg.label}</p>
-          <p className="text-gray-400 text-sm font-mono">{booking.reference}</p>
-          <p className="text-xs uppercase tracking-[0.18em] text-gray-400">
+          <p className="text-[#6d5b4e] text-sm font-mono">{booking.reference}</p>
+          <p className="text-xs uppercase tracking-[0.18em] text-[#6d5b4e]">
             Stage: {booking.fulfilmentStage.replace(/_/g, " ")}
           </p>
         </div>
 
         {booking.paymentStatus === "UNPAID" && booking.status === "PENDING" ? (
-          <div className="card p-5 space-y-3 border border-brand-gold/20 bg-brand-gold/5">
-            <p className="text-white font-semibold">Payment not completed</p>
-            <p className="text-sm text-gray-400">
+          <div className="rounded-3xl bg-white border border-[#e5d9c8] p-5 space-y-3 border border-brand-gold/20 bg-brand-gold/5">
+            <p className="text-[#1c1410] font-semibold">Payment not completed</p>
+            <p className="text-sm text-[#6d5b4e]">
               Your slot is only held briefly while payment is pending. Resume checkout below.
             </p>
             <button
@@ -237,25 +237,25 @@ export default function TrackRefPage({
         ) : null}
 
         {/* Booking details */}
-        <div className="card p-5 space-y-4">
-          <h2 className="text-white font-bold text-sm uppercase tracking-widest text-brand-gold">
+        <div className="rounded-3xl bg-white border border-[#e5d9c8] p-5 space-y-4">
+          <h2 className="text-[#1c1410] font-bold text-sm uppercase tracking-widest text-[#915607]">
             Booking Details
           </h2>
 
           <div className="space-y-3 text-sm">
             <div className="flex items-center gap-2">
-              <Calendar size={15} className="text-brand-gold shrink-0" />
-              <span className="text-gray-300">
+              <Calendar size={15} className="text-[#915607] shrink-0" />
+              <span className="text-[#4b3c31]">
                 {formatBookingDate(booking.bookingDate.slice(0, 10))}
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <Clock size={15} className="text-brand-gold shrink-0" />
-              <span className="text-gray-300">{formatTimeSlot(booking.timeSlot)}</span>
+              <Clock size={15} className="text-[#915607] shrink-0" />
+              <span className="text-[#4b3c31]">{formatTimeSlot(booking.timeSlot)}</span>
             </div>
             <div className="flex items-start gap-2">
               {DELIVERY_ICONS[booking.deliveryType]}
-              <span className="text-gray-300">
+              <span className="text-[#4b3c31]">
                 {DELIVERY_LABELS[booking.deliveryType] ?? booking.deliveryType}
                 {booking.address && (
                   <span className="block text-gray-500 text-xs mt-0.5">{booking.address}</span>
@@ -266,65 +266,65 @@ export default function TrackRefPage({
         </div>
 
         {/* Order items */}
-        <div className="card p-5 space-y-4">
-          <h2 className="text-brand-gold font-bold text-sm uppercase tracking-widest">
+        <div className="rounded-3xl bg-white border border-[#e5d9c8] p-5 space-y-4">
+          <h2 className="text-[#915607] font-bold text-sm uppercase tracking-widest">
             Your Order
           </h2>
 
           <div className="space-y-2">
             {booking.items.map((item) => (
               <div key={item.id} className="flex justify-between text-sm">
-                <span className="text-gray-400">
+                <span className="text-[#6d5b4e]">
                   {item.mealName} <span className="text-gray-600">x{item.quantity}</span>
                 </span>
-                <span className="text-white">{formatCurrency(item.unitPrice * item.quantity)}</span>
+                <span className="text-[#1c1410]">{formatCurrency(item.unitPrice * item.quantity)}</span>
               </div>
             ))}
           </div>
 
-          <div className="border-t border-surface-border pt-3 space-y-1.5 text-sm">
+          <div className="border-t border-[#e5d9c8] pt-3 space-y-1.5 text-sm">
             <div className="flex justify-between">
-              <span className="text-gray-400">Subtotal</span>
-              <span className="text-white">{formatCurrency(booking.subtotal)}</span>
+              <span className="text-[#6d5b4e]">Subtotal</span>
+              <span className="text-[#1c1410]">{formatCurrency(booking.subtotal)}</span>
             </div>
             {booking.deliveryFee > 0 && (
               <div className="flex justify-between">
-                <span className="text-gray-400">Delivery</span>
-                <span className="text-white">{formatCurrency(booking.deliveryFee)}</span>
+                <span className="text-[#6d5b4e]">Delivery</span>
+                <span className="text-[#1c1410]">{formatCurrency(booking.deliveryFee)}</span>
               </div>
             )}
             {booking.discount > 0 && (
               <div className="flex justify-between">
-                <span className="text-green-400">Discount</span>
-                <span className="text-green-400">-{formatCurrency(booking.discount)}</span>
+                <span className="text-[#1f7a4c]">Discount</span>
+                <span className="text-[#1f7a4c]">-{formatCurrency(booking.discount)}</span>
               </div>
             )}
-            <div className="flex justify-between pt-1 border-t border-surface-border">
-              <span className="text-white font-bold">Total</span>
-              <span className="text-brand-gold font-black text-lg">{formatCurrency(booking.total)}</span>
+            <div className="flex justify-between pt-1 border-t border-[#e5d9c8]">
+              <span className="text-[#1c1410] font-bold">Total</span>
+              <span className="text-[#915607] font-black text-lg">{formatCurrency(booking.total)}</span>
             </div>
           </div>
         </div>
 
-        <div className="card p-5 space-y-4">
-          <h2 className="text-brand-gold font-bold text-sm uppercase tracking-widest">
+        <div className="rounded-3xl bg-white border border-[#e5d9c8] p-5 space-y-4">
+          <h2 className="text-[#915607] font-bold text-sm uppercase tracking-widest">
             Need to change this booking?
           </h2>
-          <p className="text-sm text-gray-400">
+          <p className="text-sm text-[#6d5b4e]">
             Send a cancellation or reschedule request directly to the team.
           </p>
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => setRequestType("CANCEL")}
-              className={`rounded-xl px-4 py-2 text-sm border ${requestType === "CANCEL" ? "border-brand-red bg-brand-red/10 text-white" : "border-surface-border text-gray-300"}`}
+              className={`rounded-xl px-4 py-2 text-sm border ${requestType === "CANCEL" ? "border-brand-red bg-brand-red/10 text-[#1c1410]" : "border-[#e5d9c8] text-[#4b3c31]"}`}
             >
               Cancellation request
             </button>
             <button
               type="button"
               onClick={() => setRequestType("RESCHEDULE")}
-              className={`rounded-xl px-4 py-2 text-sm border ${requestType === "RESCHEDULE" ? "border-brand-red bg-brand-red/10 text-white" : "border-surface-border text-gray-300"}`}
+              className={`rounded-xl px-4 py-2 text-sm border ${requestType === "RESCHEDULE" ? "border-brand-red bg-brand-red/10 text-[#1c1410]" : "border-[#e5d9c8] text-[#4b3c31]"}`}
             >
               Reschedule request
             </button>
@@ -334,20 +334,20 @@ export default function TrackRefPage({
             value={requestMessage}
             onChange={(e) => setRequestMessage(e.target.value)}
             placeholder="Tell us what you need changed and include any preferred new date or time."
-            className="w-full bg-surface-dark border border-surface-border rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-red resize-none"
+            className="w-full bg-white border border-[#e5d9c8] rounded-xl px-4 py-3 text-[#1c1410] text-sm focus:outline-none focus:ring-2 focus:ring-brand-red resize-none"
           />
           {booking.customerRequestType ? (
-            <div className="rounded-xl border border-surface-border bg-surface-dark/60 px-4 py-3 text-xs text-gray-300">
-              <p className="font-semibold text-white">Latest request</p>
-              <p className="mt-1 uppercase tracking-[0.16em] text-amber-400">
+            <div className="rounded-xl border border-[#e5d9c8] bg-[#faf6f0] px-4 py-3 text-xs text-[#4b3c31]">
+              <p className="font-semibold text-[#1c1410]">Latest request</p>
+              <p className="mt-1 uppercase tracking-[0.16em] text-amber-800">
                 {booking.customerRequestType} · {booking.customerRequestStatus ?? "OPEN"}
               </p>
-              {booking.customerRequestMessage ? <p className="mt-2 text-gray-400">{booking.customerRequestMessage}</p> : null}
+              {booking.customerRequestMessage ? <p className="mt-2 text-[#6d5b4e]">{booking.customerRequestMessage}</p> : null}
             </div>
           ) : null}
           {requestFeedback ? (
-            <p className="text-sm text-gray-300 inline-flex items-center gap-2">
-              <AlertCircle size={14} className="text-brand-gold" />
+            <p className="text-sm text-[#4b3c31] inline-flex items-center gap-2">
+              <AlertCircle size={14} className="text-[#915607]" />
               {requestFeedback}
             </p>
           ) : null}

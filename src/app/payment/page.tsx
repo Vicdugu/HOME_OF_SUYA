@@ -1,350 +1,104 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  CreditCard,
-  ShoppingBag,
-  AlertCircle,
-  Loader2,
-  Lock,
-} from "lucide-react";
-import { useCart } from "@/context/CartContext";
+import { useRouter } from "next/navigation";
+import { CreditCard, Loader2, Lock } from "lucide-react";
+import { BookingStepper } from "@/components/BookingStepper";
+import { OrderSummaryCard } from "@/components/OrderSummaryCard";
+import { useOrder } from "@/context/OrderContext";
 import { trackClientEvent } from "@/lib/client-analytics";
-import { DEFAULT_DELIVERY_SETTINGS } from "@/lib/delivery-settings";
-import { getDeliveryFee } from "@/lib/delivery-pricing";
-import { formatMealVariationSummary, getMealVariationLines } from "@/lib/meal-variations";
-import { formatCurrency } from "@/lib/utils";
-import { formatBookingDate, formatTimeSlot } from "@/lib/availability";
+import { formatGBP } from "@/lib/business";
 
-const STEPS = [
-  { n: 1, label: "Menu" },
-  { n: 2, label: "Date & Delivery" },
-  { n: 3, label: "Your Details" },
-  { n: 4, label: "Payment" },
-];
+async function post(url: string, body: unknown) {
+  const response = await fetch(url, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) throw new Error(result?.error || "Please try again in a moment.");
+  return result;
+}
 
 export default function PaymentPage() {
   const router = useRouter();
-  const { state, subtotal, totalItems, clearCart } = useCart();
-
-  const [settings, setSettings] = useState(DEFAULT_DELIVERY_SETTINGS);
+  const {
+    lines, customer, booking, bookingReady, hydrated, loadError, clearOrder,
+    deliveryFee, subtotal, discountAmount, promo, total,
+  } = useOrder();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [agreedToTerms, setAgreedToTerms] = useState(false);
-  const [termsError, setTermsError] = useState(false);
-
-  // Guards
-  useEffect(() => {
-    trackClientEvent("view_payment_step", "payment");
-    if (totalItems === 0) router.replace("/");
-    else if (!state.bookingDate || !state.timeSlot || !state.deliveryType)
-      router.replace("/book");
-    else if (!state.customerName || !state.customerWhatsapp)
-      router.replace("/checkout");
-  }, [
-    totalItems,
-    state.bookingDate,
-    state.timeSlot,
-    state.deliveryType,
-    state.customerName,
-    state.customerWhatsapp,
-    router,
-  ]);
+  const [error, setError] = useState("");
+  // Retry a failed SumUp setup against the same pending booking.
+  const pending = useRef<{ payload: string; bookingId: string; reference: string } | null>(null);
 
   useEffect(() => {
-    fetch("/api/delivery-settings")
-      .then((r) => r.json())
-      .then(setSettings)
-      .catch(() => {});
-  }, []);
+    if (!hydrated || loading) return;
+    if (!bookingReady) router.replace("/book");
+    else if (!customer) router.replace("/checkout");
+  }, [hydrated, bookingReady, customer, router, loading]);
+  useEffect(() => { trackClientEvent("view_payment_step", "payment"); }, []);
 
-  const deliveryFee = getDeliveryFee(state.deliveryType, subtotal, settings);
-
-  const total = subtotal + deliveryFee - state.promoDiscount;
+  if (loadError) return <p className="p-12 text-center">Cannot load your order. <a href="/checkout" className="underline">Retry</a></p>;
+  if (!customer || !bookingReady) return null;
+  const address = booking.deliveryType === "PICKUP" ? "" :
+    [customer.addressLine, customer.city, customer.postcode].join(", ");
 
   async function handlePay() {
-    if (!agreedToTerms) {
-      setTermsError(true);
-      return;
-    }
-
+    if (loading || !customer) return;
     setLoading(true);
-    setError(null);
+    setError("");
     trackClientEvent("payment_attempt_started", "payment", { method: "sumup" });
-
     try {
-      // Step 1 — create booking
-      const bookingRes = await fetch("/api/bookings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: state.items,
-          deliveryType: state.deliveryType,
-          deliveryFee,
-          subtotal,
-          discount: state.promoDiscount,
-          total,
-          bookingDate: state.bookingDate,
-          timeSlot: state.timeSlot,
-          customerName: state.customerName,
-          customerWhatsapp: state.customerWhatsapp,
-          customerEmail: state.customerEmail,
-          customerAddress: state.customerAddress,
-          customerNotes: state.customerNotes,
-          promoCode: state.promoCode,
-        }),
-      });
-
-      const booking = await bookingRes.json();
-      if (!bookingRes.ok) throw new Error(booking.error ?? "Booking failed");
-
-      // Step 2 — create payment session
-      const paymentEndpoint = "/api/payments/sumup";
-
-      const payRes = await fetch(paymentEndpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bookingId: booking.id,
-          reference: booking.reference,
-          total,
-          items: state.items,
-          deliveryFee,
-        }),
-      });
-
-      const payData = await payRes.json();
-      if (!payRes.ok) throw new Error(payData.error ?? "Payment setup failed");
-
-      // Step 3 — redirect to payment provider
-      clearCart();
-      window.location.href = payData.checkoutUrl;
+      const payload = {
+        items: lines, deliveryType: booking.deliveryType, deliveryFee, subtotal,
+        discount: discountAmount, total, promoCode: promo?.code ?? null,
+        bookingDate: booking.dateIso, timeSlot: booking.timeSlotId,
+        customerName: customer.fullName, customerWhatsapp: customer.whatsapp,
+        customerEmail: customer.email, customerAddress: address, customerNotes: customer.notes,
+      };
+      const key = JSON.stringify(payload);
+      if (pending.current?.payload !== key) {
+        const result = await post("/api/bookings", payload);
+        pending.current = { payload: key, bookingId: result.id, reference: result.reference };
+      }
+      const { bookingId, reference } = pending.current;
+      const payment = await post("/api/payments/sumup", { bookingId, reference });
+      if (!payment.checkoutUrl) throw new Error("No checkout link was returned.");
+      window.location.assign(payment.checkoutUrl);
+      clearOrder();
     } catch (err) {
       trackClientEvent("payment_attempt_failed", "payment", { method: "sumup" });
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : "Payment setup failed. Please retry.");
       setLoading(false);
     }
   }
 
-  if (totalItems === 0) return null;
-
   return (
-    <main className="min-h-screen bg-white">
-      {/* ── Header ───────────────────────────────────────────── */}
-      <div className="bg-surface-dark border-b border-surface-border sticky top-0 z-20">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-          <Link
-            href="/checkout"
-            className="flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors text-sm shrink-0"
-          >
-            <ArrowLeft size={15} />
-            Your Details
-          </Link>
-
-          <ol className="hidden sm:flex items-center gap-1">
-            {STEPS.map(({ n, label }) => {
-              const active = n === 4;
-              const done = n < 4;
-              return (
-                <li key={n} className="flex items-center gap-1">
-                  <span
-                    className={[
-                      "w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center",
-                      done
-                        ? "bg-brand-gold text-black"
-                        : active
-                        ? "bg-brand-red text-white"
-                        : "bg-surface-border text-gray-500",
-                    ].join(" ")}
-                  >
-                    {n}
-                  </span>
-                  <span
-                    className={`text-xs ${active ? "text-white" : "text-gray-500"}`}
-                  >
-                    {label}
-                  </span>
-                  {n < STEPS.length && (
-                    <span className="text-gray-700 text-xs mx-1">›</span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          <span className="hidden sm:block" />
-        </div>
-      </div>
-
-      {/* ── Body ─────────────────────────────────────────────── */}
-      <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
-        <div>
-          <h1 className="text-black font-black text-2xl md:text-3xl mb-1">
-            Payment
-          </h1>
-          <p className="text-gray-400 text-sm flex items-center gap-1.5">
-            <Lock size={13} className="text-brand-gold" />
-            Secure payment — your order is held until payment completes
+    <main className="pb-20">
+      <BookingStepper currentStep={4} />
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-12 lg:grid-cols-2">
+        <div className="space-y-5">
+          <Link href="/checkout" className="text-sm font-semibold text-[#991627]">← Edit your details</Link>
+          <h1 className="text-4xl font-semibold">Review &amp; pay</h1>
+          <section className="space-y-2 break-words rounded-3xl border border-[#e5d9c8] bg-white p-6">
+            <h2 className="text-xl font-semibold">{customer.fullName}</h2>
+            <p>{customer.email}</p>
+            <p>{customer.whatsapp}</p>
+            {address && <p>{address}</p>}
+            {customer.notes && <p>{customer.notes}</p>}
+          </section>
+          <p className="text-sm leading-relaxed text-[#5c4a3e]">
+            Payment secures your slot. You can request a cancellation or a new date from your tracking page.
+            For severe allergies, please <Link className="underline" href="/contact">contact us</Link> before paying.
           </p>
-        </div>
-
-        {/* ── Order summary ────────────────────────────────── */}
-        <div className="card p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <ShoppingBag size={16} className="text-brand-gold" />
-            <h2 className="text-white font-bold text-sm">Order Summary</h2>
-          </div>
-
-          {/* Items */}
-          <div className="space-y-1.5">
-            {state.items.map((item) => (
-              <div
-                key={item.cartItemId}
-                className="flex justify-between gap-3 text-sm"
-              >
-                <div className="text-white max-w-[70%]">
-                  <span>
-                    {item.mealName} <span className="text-gray-200">×{item.quantity}</span>
-                  </span>
-                  <div className="text-[11px] text-gray-200 mt-0.5 space-y-0.5">
-                    {getMealVariationLines(item).map((line, idx) => (
-                      <p key={idx}>{line}</p>
-                    ))}
-                  </div>
-                </div>
-                <span className="text-white">
-                  {formatCurrency(item.unitPrice * item.quantity)}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {/* Booking details */}
-          <div className="pt-3 border-t border-surface-border space-y-1 text-xs text-white">
-            {state.bookingDate && (
-              <p>{formatBookingDate(state.bookingDate)}</p>
-            )}
-            {state.timeSlot && <p>{formatTimeSlot(state.timeSlot)}</p>}
-            {state.deliveryType && (
-              <p>
-                {state.deliveryType === "PICKUP"
-                  ? "Pickup"
-                  : state.deliveryType === "CARDIFF"
-                  ? "Cardiff Delivery"
-                  : "UK Postage"}
-              </p>
-            )}
-          </div>
-
-          {/* Totals */}
-          <div className="pt-3 border-t border-surface-border space-y-1.5 text-sm">
-            <div className="flex justify-between">
-              <span className="text-white">Subtotal</span>
-              <span className="text-white">{formatCurrency(subtotal)}</span>
-            </div>
-            {deliveryFee > 0 && (
-              <div className="flex justify-between">
-                <span className="text-white">Delivery</span>
-                <span className="text-white">{formatCurrency(deliveryFee)}</span>
-              </div>
-            )}
-            {state.promoDiscount > 0 && (
-              <div className="flex justify-between">
-                <span className="text-green-400">
-                  Promo ({state.promoCode})
-                </span>
-                <span className="text-green-400">
-                  -{formatCurrency(state.promoDiscount)}
-                </span>
-              </div>
-            )}
-            <div className="flex justify-between pt-1 border-t border-surface-border">
-              <span className="text-white font-bold">Total</span>
-              <span className="text-brand-gold font-black text-xl">
-                {formatCurrency(total)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Error ────────────────────────────────────────── */}
-        {error && (
-          <div className="flex items-start gap-3 p-4 rounded-xl bg-brand-red/10 border border-brand-red/30 text-sm">
-            <AlertCircle
-              size={16}
-              className="text-brand-red mt-0.5 shrink-0"
-            />
-            <div>
-              <p className="text-white font-medium">Payment failed</p>
-              <p className="text-gray-400 text-xs mt-0.5">{error}</p>
-            </div>
-          </div>
-        )}
-
-        {/* ── Terms & Conditions ───────────────────────────── */}
-        <div className="card p-5 space-y-3">
-          <div className="flex items-start gap-3">
-            <input
-              type="checkbox"
-              id="payment-terms"
-              checked={agreedToTerms}
-              onChange={(e) => {
-                setAgreedToTerms(e.target.checked);
-                setTermsError(false);
-              }}
-              className="w-5 h-5 rounded border border-gray-600 bg-surface-dark text-brand-orange focus:ring-2 focus:ring-brand-orange focus:ring-offset-2 focus:ring-offset-brand-black cursor-pointer mt-0.5 shrink-0"
-            />
-            <label htmlFor="payment-terms" className="cursor-pointer flex-1">
-              <span className="text-sm text-gray-300">
-                I agree to the{" "}
-                <a
-                  href="/terms-and-conditions"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-brand-orange hover:text-orange-400 underline font-semibold"
-                >
-                  Terms & Conditions
-                </a>
-              </span>
-            </label>
-          </div>
-          {termsError && (
-            <p className="text-red-500 text-sm">
-              You must agree to the Terms & Conditions to proceed with payment
-            </p>
-          )}
-        </div>
-
-        {/* ── Payment buttons ───────────────────────────────── */}
-        <div className="space-y-3">
-          {/* SumUp — primary */}
-          <button
-            onClick={handlePay}
-            disabled={loading}
-            className="btn-primary w-full py-4 text-base flex items-center justify-center gap-3 disabled:opacity-60"
-          >
-            {loading ? (
-              <Loader2 size={18} className="animate-spin" />
-            ) : (
-              <CreditCard size={18} />
-            )}
-            {loading ? "Redirecting to SumUp…" : "Pay with SumUp"}
+          {error && <p role="alert" className="text-[#991627]">{error}</p>}
+          <button type="button" onClick={handlePay} disabled={loading || total <= 0}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#b91c2e] px-5 py-4 font-semibold text-white hover:bg-[#991627] disabled:opacity-60">
+            {loading ? <Loader2 className="animate-spin" /> : <CreditCard />}
+            {loading ? "Redirecting to SumUp…" : "Pay " + formatGBP(total) + " with SumUp"}
           </button>
+          <p className="flex items-center gap-2 text-xs text-[#5c4a3e]"><Lock size={14} /> Secure card checkout hosted by SumUp</p>
         </div>
-
-        <p className="text-center text-gray-600 text-xs">
-          By paying you agree to our terms. A WhatsApp confirmation will be
-          sent to {state.customerWhatsapp} once payment is confirmed.
-        </p>
-
-        <div className="card p-5 space-y-3 text-sm text-gray-300">
-          <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest">Booking Terms</h2>
-          <p>Allergy information is shown per meal where available, but please contact us directly for severe allergy requirements.</p>
-          <p>Cancellations and reschedule requests can be submitted from the order tracking page after checkout.</p>
-          <p>Payment secures your slot. Unpaid bookings may expire automatically to release availability.</p>
-        </div>
+        <OrderSummaryCard showEditLinks={!loading} />
       </div>
     </main>
   );

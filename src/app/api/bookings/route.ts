@@ -3,10 +3,15 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logBookingEvent } from "@/lib/booking-analytics";
 import { formatCartItemName } from "@/lib/meal-variations";
-import { mergePromoCodeVisibility } from "@/lib/promo-code-visibility";
+import { validatePromo } from "@/lib/storefront-promo";
+import { storefrontMeals } from "@/lib/storefront-meals";
+import { DEFAULT_DELIVERY_SETTINGS } from "@/lib/delivery-settings";
+import { getDeliveryFee } from "@/lib/delivery-pricing";
+import { deliveryEnabled, minimumOrder, money, priceLine } from "@/lib/storefront-cart";
+import type { CartItem } from "@/types";
 import { getRequestFingerprint, isRateLimited } from "@/lib/request-guard";
 import { generateReference } from "@/lib/utils";
-import { parseAvailableDays, TIME_SLOTS } from "@/lib/availability";
+import { parseAvailableDays, TIME_SLOTS, toDateString } from "@/lib/availability";
 import {
   buildDayAvailability,
   getSlotRemainingCapacity,
@@ -20,15 +25,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Too many booking attempts. Please wait a moment and try again." }, { status: 429 });
   }
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null) ?? {};
 
   const {
-    items,
+    items: requestedItems,
     deliveryType,
-    deliveryFee,
-    subtotal,
-    discount,
-    total,
     bookingDate,
     timeSlot,
     customerName,
@@ -41,8 +42,9 @@ export async function POST(req: NextRequest) {
 
   // Basic validation
   if (
-    !items?.length ||
-    !deliveryType ||
+    !Array.isArray(requestedItems) || !requestedItems.length ||
+    !["PICKUP", "CARDIFF", "POSTAGE"].includes(deliveryType) ||
+    (deliveryType !== "PICKUP" && !String(customerAddress ?? "").trim()) ||
     !bookingDate ||
     !timeSlot ||
     !customerName ||
@@ -68,16 +70,16 @@ export async function POST(req: NextRequest) {
   }
 
   const parsedBookingDate = parseBookingDateOrNull(String(bookingDate ?? ""));
-  if (!parsedBookingDate) {
+  if (!parsedBookingDate || toDateString(parsedBookingDate) !== bookingDate) {
     return NextResponse.json({ error: "Booking date is invalid" }, { status: 400 });
   }
 
   const settings = await prisma.deliverySettings.findFirst();
-  if (deliveryType === "CARDIFF" && settings?.cardiffDeliveryEnabled === false) {
-    return NextResponse.json(
-      { error: "Cardiff delivery is currently unavailable. Please choose another delivery option." },
-      { status: 409 }
-    );
+  const delivery = settings ?? DEFAULT_DELIVERY_SETTINGS;
+  const slots = typeof settings?.timeSlots === "string" ? JSON.parse(settings.timeSlots) : settings?.timeSlots ?? TIME_SLOTS;
+  if (settings?.isMaintenanceMode || !deliveryEnabled(deliveryType, delivery) ||
+      !Array.isArray(slots) || !slots.some(slot => slot?.id === timeSlot)) {
+    return NextResponse.json({ error: "This option is unavailable. Please choose another date or delivery method." }, { status: 409 });
   }
   const availableDays = parseAvailableDays(
     typeof settings?.availableDays === "string" ? JSON.parse(settings.availableDays) : settings?.availableDays
@@ -141,25 +143,32 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Resolve promo code ID and increment usedCount
-  let promoCodeId: string | null = null;
-  if (promoCodeStr) {
-    const promo = await prisma.promoCode.findFirst({
-      where: { code: promoCodeStr, isActive: true },
-    });
-    const [promoWithVisibility] = promo ? await mergePromoCodeVisibility([promo]) : [null];
-    if (promoWithVisibility && !promoWithVisibility.isHidden) {
-      promoCodeId = promoWithVisibility.id;
-      await prisma.promoCode.update({
-        where: { id: promoWithVisibility.id },
-        data: { usedCount: { increment: 1 } },
-      });
+  const menu = await storefrontMeals();
+  const items: CartItem[] = [];
+  for (const requested of requestedItems) {
+    const line = priceLine(menu.find(meal => meal.id === requested?.mealId), requested);
+    if (!line || money(line.unitPrice) !== money(requested.unitPrice)) {
+      return NextResponse.json({ error: "A menu item has changed. Refresh the menu and review your basket." }, { status: 409 });
     }
+    items.push(line);
   }
 
+  const subtotal = money(items.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0));
+  if (subtotal < minimumOrder(deliveryType, delivery)) {
+    return NextResponse.json({ error: "This order is below the delivery minimum." }, { status: 409 });
+  }
+  const deliveryFee = getDeliveryFee(deliveryType, subtotal, delivery);
+  const promo = promoCodeStr ? await validatePromo(String(promoCodeStr).trim().toUpperCase(), subtotal) : null;
+  if (promo && !promo.valid) return NextResponse.json({ error: promo.message }, { status: 409 });
+  const discount = promo?.discount ?? 0;
+  const total = money(subtotal + deliveryFee - discount);
+  if (total <= 0 || subtotal !== body.subtotal || deliveryFee !== body.deliveryFee ||
+      discount !== body.discount || total !== body.total) {
+    return NextResponse.json({ error: "The total has changed. Refresh and review your order before paying." }, { status: 409 });
+  }
   const reference = generateReference();
 
-  const booking = await prisma.booking.create({
+  const createBooking = prisma.booking.create({
     data: {
       reference,
       customerName,
@@ -168,41 +177,33 @@ export async function POST(req: NextRequest) {
       address: customerAddress || null,
       notes: customerNotes || null,
       deliveryType,
-      deliveryFee: deliveryFee ?? 0,
+      deliveryFee,
       subtotal,
-      discount: discount ?? 0,
+      discount,
       total,
       bookingDate: parsedBookingDate,
       timeSlot,
       status: "PENDING",
       paymentStatus: "UNPAID",
-      promoCodeId,
+      promoCodeId: promo?.id ?? null,
       items: {
-        create: items.map(
-          (item: {
-            cartItemId?: string;
-            mealId: string;
-            mealName: string;
-            quantity: number;
-            unitPrice: number;
-            selections: Array<{
-              groupId: string;
-              groupName: string;
-              selectionType: "SINGLE" | "MULTIPLE";
-              optionIds: string[];
-              optionNames: string[];
-            }>;
-          }) => ({
-            mealId: item.mealId,
-            mealName: formatCartItemName(item),
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-          })
-        ),
+        create: items.map(item => ({
+          mealId: item.mealId,
+          mealName: formatCartItemName(item),
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+        })),
       },
     },
     include: { items: true },
   });
+
+  const booking = promo
+    ? (await prisma.$transaction([
+        createBooking,
+        prisma.promoCode.update({ where: { id: promo.id }, data: { usedCount: { increment: 1 } } }),
+      ]))[0]
+    : await createBooking;
 
   await logBookingEvent({
     eventName: "booking_created",
@@ -213,7 +214,7 @@ export async function POST(req: NextRequest) {
       timeSlot,
       bookingDate,
       total,
-      itemCount: Array.isArray(items) ? items.length : 0,
+      itemCount: items.length,
     },
   });
 

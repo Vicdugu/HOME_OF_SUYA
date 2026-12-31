@@ -1,286 +1,499 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, PartyPopper } from "lucide-react";
-import { useCart } from "@/context/CartContext";
-import { DatePicker } from "@/components/booking/DatePicker";
-import { TimeSlotPicker } from "@/components/booking/TimeSlotPicker";
-import { DeliverySelector } from "@/components/booking/DeliverySelector";
-import { BookingOrderSummary } from "@/components/booking/BookingOrderSummary";
-import { CartDrawer } from "@/components/booking/CartDrawer";
-import { FloatingCartButton } from "@/components/booking/FloatingCartButton";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Info,
+  MapPin,
+  Package,
+  Truck,
+  ChefHat,
+  CheckCircle2,
+} from "lucide-react";
+import { BookingStepper } from "@/components/BookingStepper";
+import { OrderSummaryCard } from "@/components/OrderSummaryCard";
+import {
+  parseLocalIsoDate,
+  toLocalIsoDate,
+  useOrder,
+} from "@/context/OrderContext";
+import { DELIVERY_OPTIONS, formatGBP } from "@/lib/business";
+import { getEarliestSelectableDate } from "@/lib/availability";
+import type { DayAvailabilitySnapshot } from "@/lib/booking-availability";
 import { trackClientEvent } from "@/lib/client-analytics";
-import { DEFAULT_DELIVERY_SETTINGS } from "@/lib/delivery-settings";
+import { deliveryEnabled, minimumOrder } from "@/lib/storefront-cart";
 import { getDeliveryFee } from "@/lib/delivery-pricing";
-import { DEFAULT_AVAILABLE_DAYS, parseAvailableDays } from "@/lib/availability";
 import type { DeliveryType } from "@/types";
 
-const STEPS = [
-  { n: 1, label: "Menu" },
-  { n: 2, label: "Date & Delivery" },
-  { n: 3, label: "Your Details" },
-  { n: 4, label: "Payment" },
-];
-
-interface DeliverySettings {
-  cardiffFee: number;
-  postageFee: number;
-  postageAvailable: boolean;
-  cardiffDeliveryEnabled: boolean;
-}
-
-interface AvailabilityDay {
-  date: string;
-  cutoffAt: string;
-  slots: Array<{
-    id: string;
-    label: string;
-    remainingByDelivery: Record<DeliveryType, number>;
-  }>;
-}
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function BookPage() {
   const router = useRouter();
-  const { state, setDate, setTimeSlot, setDelivery, showToast, subtotal, totalItems, cartOpen, setCartOpen } =
-    useCart();
+  const { hydrated, items, subtotal, booking, updateBooking, settings, bookingReady, loadError } = useOrder();
+  const [days, setDays] = useState<DayAvailabilitySnapshot[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [viewYear, setViewYear] = useState(0);
+  const [viewMonth, setViewMonth] = useState(0);
+  const now = new Date();
+  const todayIso = toLocalIsoDate(now);
+  const isPostage = booking.deliveryType === "POSTAGE";
+  const minDate = toLocalIsoDate(getEarliestSelectableDate(booking.deliveryType, now));
+  const available = (days ?? []).filter(day => day.date >= minDate &&
+    day.slots.some(slot => slot.remainingByDelivery[booking.deliveryType] > 0));
+  const selected = available.find(day => day.date === booking.dateIso);
+  const firstDate = available[0]?.date;
+  const activeDate = selected?.date || firstDate || minDate;
 
-  const [settings, setSettings] = useState<DeliverySettings>(DEFAULT_DELIVERY_SETTINGS);
-  const [availabilityDays, setAvailabilityDays] = useState<AvailabilityDay[]>([]);
-  const [bookableWeekdays, setBookableWeekdays] = useState<number[]>([...DEFAULT_AVAILABLE_DAYS]);
-
-  // Redirect if cart empty
-  useEffect(() => {
-    if (totalItems === 0) router.replace("/");
-  }, [totalItems, router]);
-
-  // Fetch live delivery settings and availability
   useEffect(() => {
     trackClientEvent("view_booking_step", "book");
-    fetch("/api/delivery-settings")
-      .then((r) => r.json())
-      .then(setSettings)
-      .catch(() => {});
-    fetch("/api/availability")
-      .then((r) => r.json())
-      .then((data) => {
-        setAvailabilityDays(Array.isArray(data?.days) ? data.days : []);
-        setBookableWeekdays(parseAvailableDays(data?.availableDays));
+    const controller = new AbortController();
+    fetch("/api/availability", { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok || !Array.isArray(result.days)) throw new Error();
+        setDays(result.days);
       })
-      .catch(() => {});
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
   }, []);
 
-  const availableDates = availabilityDays.map((day) => day.date);
-  const selectedAvailability = availabilityDays.find((day) => day.date === state.bookingDate) ?? null;
-  const slotStates = Object.fromEntries(
-    (selectedAvailability?.slots ?? []).map((slot) => {
-      const remaining = state.deliveryType ? slot.remainingByDelivery[state.deliveryType] ?? 0 : 0;
-      return [
-        slot.id,
-        {
-          remaining,
-          isAvailable: Boolean(state.deliveryType) && remaining > 0,
-        },
-      ];
-    })
-  ) as Record<string, { remaining: number; isAvailable: boolean }>;
+  useEffect(() => {
+    if (hydrated && !items.length) router.replace("/#menu");
+  }, [hydrated, items.length, router]);
 
-  const deliveryFee = getDeliveryFee(state.deliveryType, subtotal, settings);
-  const displayedPostageFee = getDeliveryFee("POSTAGE", subtotal, settings);
+  useEffect(() => {
+    const date = parseLocalIsoDate(activeDate);
+    setViewYear(date.getFullYear());
+    setViewMonth(date.getMonth());
+    if (hydrated && days && !selected && booking.dateIso !== (firstDate ?? "")) {
+      updateBooking({ dateIso: firstDate ?? "", timeSlotId: "", slotLabel: "" });
+    }
+  }, [activeDate, booking.dateIso, days, firstDate, hydrated, selected, updateBooking]);
 
-  const total = subtotal + deliveryFee - state.promoDiscount;
+  useEffect(() => {
+    if (!selected || !booking.timeSlotId) return;
+    const slot = selected.slots.find(entry => entry.id === booking.timeSlotId);
+    if (!slot || slot.remainingByDelivery[booking.deliveryType] <= 0) {
+      updateBooking({ timeSlotId: "", slotLabel: "" });
+    } else if (slot.label !== booking.slotLabel) {
+      updateBooking({ slotLabel: slot.label });
+    }
+  }, [booking, selected, updateBooking]);
 
-  const canProceed =
-    !!state.bookingDate && !!state.deliveryType && !!state.timeSlot && !!slotStates[state.timeSlot]?.isAvailable;
+  const calendarDays = useMemo(() => {
+    const firstDay = new Date(viewYear, viewMonth, 1);
+    const startWeekday = firstDay.getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
 
-  if (totalItems === 0) return null;
+    const cells: (string | null)[] = [];
+    for (let i = 0; i < startWeekday; i += 1) {
+      cells.push(null);
+    }
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const date = new Date(viewYear, viewMonth, d);
+      cells.push(toLocalIsoDate(date));
+    }
+    return cells;
+  }, [viewYear, viewMonth]);
+
+  const monthHeading = useMemo(() => {
+    return new Date(viewYear, viewMonth, 1).toLocaleDateString("en-GB", {
+      month: "long",
+      year: "numeric",
+    });
+  }, [viewYear, viewMonth]);
+
+  const selectedIsSunday = useMemo(() => {
+    if (!booking.dateIso) return false;
+    return parseLocalIsoDate(booking.dateIso).getDay() === 0;
+  }, [booking.dateIso]);
+
+  const handleDeliveryChange = (deliveryType: DeliveryType) => {
+    if (booking.deliveryType !== deliveryType) updateBooking({ deliveryType, timeSlotId: "", slotLabel: "" });
+  };
+
+  const shiftMonth = (delta: number) => {
+    const next = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(next.getFullYear());
+    setViewMonth(next.getMonth());
+  };
+
+  const canProceed = bookingReady && selected?.slots.some(slot =>
+    slot.id === booking.timeSlotId && slot.remainingByDelivery[booking.deliveryType] > 0);
+  if (failed || loadError) return (
+    <p className="p-12 text-center" role="alert">Booking options could not load. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
+  );
+  if (!settings || !days || !viewYear) return <p className="p-12 text-center">Checking availability…</p>;
 
   return (
-    <main className="min-h-screen bg-white">
-      {/* ── Sticky header ───────────────────────────────────────── */}
-      <div className="bg-surface-dark border-b border-surface-border sticky top-0 z-20">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+    <main className="min-h-screen bg-[#faf6f0] pb-20">
+      <BookingStepper currentStep={2} />
+
+      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8 lg:pt-10">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <Link
+              href="/#menu"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#7a6759] transition-colors hover:text-[#b91c2e]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Menu
+            </Link>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-[#1c1410] sm:text-4xl">
+              Choose Date &amp; Delivery
+            </h1>
+            <p className="mt-1.5 text-sm text-[#5c4a3e]">
+              Choose from the kitchen’s available dates and times. Same-day orders close at 6:00 PM.
+            </p>
+          </div>
+
           <Link
-            href="/"
-            className="flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors text-sm shrink-0"
+            href="/contact"
+            className="inline-flex items-center gap-2.5 rounded-2xl border border-[#e0d3c2] bg-white px-4 py-3 text-xs font-semibold text-[#1c1410] shadow-xs transition-colors hover:border-[#c88a2e]"
           >
-            <ArrowLeft size={15} />
-            Menu
+            <ChefHat className="h-4 w-4 text-[#b91c2e]" />
+            <span>
+              Hosting a party or bulk trays?{" "}
+              <span className="text-[#b91c2e] underline underline-offset-2">
+                Request Catering
+              </span>
+            </span>
           </Link>
-
-          {/* Progress steps */}
-          <ol className="hidden sm:flex items-center gap-1">
-            {STEPS.map(({ n, label }) => {
-              const active = n === 2;
-              const done = n < 2;
-              return (
-                <li key={n} className="flex items-center gap-1">
-                  <span
-                    className={[
-                      "w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center",
-                      done
-                        ? "bg-brand-gold text-black"
-                        : active
-                        ? "bg-brand-red text-white"
-                        : "bg-surface-border text-gray-500",
-                    ].join(" ")}
-                  >
-                    {n}
-                  </span>
-                  <span
-                    className={`text-xs ${active ? "text-white" : "text-gray-500"}`}
-                  >
-                    {label}
-                  </span>
-                  {n < STEPS.length && (
-                    <span className="text-gray-700 text-xs mx-1">›</span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-
-          <span className="text-gray-400 text-sm shrink-0 sm:hidden">
-            Step 2 of 4
-          </span>
-          <span className="hidden sm:block" /> {/* spacer */}
         </div>
-      </div>
 
-      {/* ── Page body ────────────────────────────────────────────── */}
-      <div className="max-w-5xl mx-auto px-4 py-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* ── Main flow ──────────────────────────────────────── */}
-          <div className="flex-1 space-y-10 min-w-0">
-            <div>
-              <h1 className="text-black font-black text-2xl md:text-3xl mb-1">
-                Date &amp; Delivery
-              </h1>
-              <p className="text-gray-400 text-sm">
-                We cook Monday to Saturday.
-              </p>
-              <div className="mt-5 h-px w-full max-w-xl bg-gradient-to-r from-brand-gold/70 via-white/20 to-transparent" />
-              <Link
-                href="/contact"
-                className="mt-4 flex w-full max-w-xl items-center justify-between gap-4 rounded-2xl border border-brand-gold/50 bg-gradient-to-r from-brand-red via-[#8b0000] to-brand-black px-5 py-4 text-left shadow-lg shadow-brand-red/20 transition-transform transition-colors hover:-translate-y-0.5 hover:border-brand-gold hover:shadow-brand-red/30"
-              >
-                <div className="min-w-0">
-                  <p className="text-[10px] font-black uppercase tracking-[0.28em] text-brand-gold/90">
-                    Contact Us
-                  </p>
-                  <p className="mt-1 text-base font-black uppercase tracking-[0.08em] text-white sm:text-lg">
-                    Hosting a Party: CONTACT US
-                  </p>
-                  <p className="mt-1 text-xs text-white/75 sm:text-sm">
-                    Planning catering, bulk trays, or a larger event? Send us your enquiry.
-                  </p>
-                </div>
-                <PartyPopper className="h-6 w-6 shrink-0 text-brand-gold" />
-              </Link>
-            </div>
-
-            {/* Step 1 — Date */}
-            <section>
-              <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest mb-4 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-brand-red text-white text-[10px] font-black flex items-center justify-center">
+        <div className="mt-8 grid items-start gap-8 lg:grid-cols-12">
+          {/* Left selection column */}
+          <div className="space-y-8 lg:col-span-8">
+            {/* Step 1: Delivery Type */}
+            <section className="rounded-3xl border border-[#e5d9c8] bg-white p-6 shadow-xs sm:p-7">
+              <div className="flex items-center gap-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b91c2e] text-xs font-bold text-white">
                   1
                 </span>
-                Select a Date
-              </h2>
-              <DatePicker
-                selectedDate={state.bookingDate}
-                onSelect={setDate}
-                availableDates={availableDates}
-                availableDays={bookableWeekdays}
-                deliveryType={state.deliveryType}
-              />
-            </section>
-
-            {/* Step 2 — Delivery (appears once date chosen) */}
-            {state.bookingDate && (
-              <section>
-                <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest mb-4 flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-brand-red text-white text-[10px] font-black flex items-center justify-center">
-                    2
-                  </span>
+                <h2 className="font-display text-xl font-semibold text-[#1c1410]">
                   Choose Delivery Type
                 </h2>
-                <DeliverySelector
-                  selected={state.deliveryType}
-                  onSelect={setDelivery}
-                  cardiffFee={settings.cardiffFee}
-                  postageFee={displayedPostageFee}
-                  postageAvailable={settings.postageAvailable}
-                  cardiffAvailable={settings.cardiffDeliveryEnabled}
-                />
-              </section>
-            )}
+              </div>
 
-            {/* Step 3 — Time slot (appears once delivery chosen) */}
-            {state.bookingDate && state.deliveryType && (
-              <section>
-                <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest mb-4 flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-brand-red text-white text-[10px] font-black flex items-center justify-center">
-                    3
+              <div className="mt-5 grid gap-3.5">
+                {DELIVERY_OPTIONS.map((opt) => {
+                  const enabled = deliveryEnabled(opt.id, settings);
+                  const active = enabled && booking.deliveryType === opt.id;
+                  const liveFee = getDeliveryFee(opt.id, subtotal, settings);
+                  const min = minimumOrder(opt.id, settings);
+                  const Icon =
+                    opt.id === "PICKUP"
+                      ? MapPin
+                      : opt.id === "CARDIFF"
+                      ? Truck
+                      : Package;
+
+                  return (
+                    <button
+                      key={opt.id}
+                      disabled={!enabled}
+                      type="button"
+                      onClick={() => handleDeliveryChange(opt.id)}
+                      aria-pressed={active}
+                      className={`flex flex-col sm:flex-row w-full disabled:opacity-60 disabled:cursor-not-allowed items-start justify-between gap-4 rounded-2xl border p-4 text-left transition-all cursor-pointer sm:p-5 ${
+                        active
+                          ? "border-[#b91c2e] bg-[#fff5f6] ring-1 ring-[#b91c2e]/30"
+                          : "border-[#e5d9c8] bg-[#faf6f0]/60 hover:border-[#cbbba8] hover:bg-white"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <span
+                          className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                            active
+                              ? "bg-[#b91c2e] text-white"
+                              : "bg-[#f2eae0] text-[#a86f1c]"
+                          }`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-display text-lg font-semibold text-[#1c1410]">
+                              {opt.label}
+                            </span>
+                            {active && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#b91c2e] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Selected
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-[#5c4a3e] sm:text-sm">
+                            {enabled ? opt.description : "Currently unavailable"}
+                            {enabled && min > 0 && <strong className="block">Minimum order {formatGBP(min)}</strong>}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 pl-14 sm:pl-0 sm:text-right">
+                        <span
+                          className={`inline-block rounded-full px-3 py-1 text-xs font-bold tabular-nums ${
+                            active
+                              ? "bg-[#1c1410] text-[#dfa447]"
+                              : "bg-[#f2eae0] text-[#1c1410]"
+                          }`}
+                        >
+                          {liveFee === 0 ? "Free" : `+${formatGBP(liveFee)}`}
+                        </span>
+                        {opt.id === "POSTAGE" && (
+                          <span className="mt-1 block text-[11px] text-[#7a6759]">
+                            {subtotal > 25 ? "Over £25 rate" : "Up to £25 rate"}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Step 2: Select Date */}
+            <section className="rounded-3xl border border-[#e5d9c8] bg-white p-6 shadow-xs sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b91c2e] text-xs font-bold text-white">
+                    2
                   </span>
+                  <h2 className="font-display text-xl font-semibold text-[#1c1410]">
+                    Select a Date
+                  </h2>
+                </div>
+
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#e5d9c8] bg-[#faf6f0] px-2 py-1">
+                  <button
+                    type="button"
+                    onClick={() => shiftMonth(-1)}
+                    disabled={toLocalIsoDate(new Date(viewYear, viewMonth, 1)) <= minDate}
+                    aria-label="Previous month"
+                    className="rounded-full p-1 text-[#5c4a3e] hover:bg-[#e5d9c8] hover:text-[#1c1410] cursor-pointer"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="min-w-32 text-center text-xs font-bold text-[#1c1410]">
+                    {monthHeading}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => shiftMonth(1)}
+                    disabled={toLocalIsoDate(new Date(viewYear, viewMonth + 1, 1)) > (days[days.length - 1]?.date ?? minDate)}
+                    aria-label="Next month"
+                    className="rounded-full p-1 text-[#5c4a3e] hover:bg-[#e5d9c8] hover:text-[#1c1410] cursor-pointer"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {isPostage && (
+                <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#e8cfa1] bg-[#fbf0da] px-4 py-3 text-xs text-[#69410b]">
+                  <CalendarIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#a86f1c]" />
+                  <span>
+                    <strong>UK Postage Notice:</strong> Evri next-day postal
+                    orders require advance booking. Sunday postage bookings are
+                    dispatched on Monday.
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-5">
+                <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#8a7768]">
+                  {WEEKDAYS.map((day) => (
+                    <div key={day} className="py-1.5">
+                      {day}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-1 grid grid-cols-7 gap-1.5">
+                  {calendarDays.map((iso, idx) => {
+                    if (!iso) {
+                      return <div key={`empty-${idx}`} className="h-11" />;
+                    }
+                    const dayNum = Number(iso.split("-")[2]);
+                    const isDisabled = !available.some(day => day.date === iso);
+                    const isSelected = booking.dateIso === iso;
+                    const isToday = iso === todayIso;
+
+                    return (
+                      <button
+                        key={iso}
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => updateBooking({ dateIso: iso, timeSlotId: "", slotLabel: "" })}
+                        aria-pressed={isSelected}
+                        className={`relative flex h-11 flex-col items-center justify-center rounded-xl text-sm font-semibold transition-all ${
+                          isDisabled
+                            ? "cursor-not-allowed text-[#cbbba8]/70"
+                            : isSelected
+                            ? "cursor-pointer bg-[#b91c2e] text-white shadow-sm"
+                            : "cursor-pointer border border-transparent bg-[#faf6f0] text-[#1c1410] hover:border-[#b91c2e]/50 hover:bg-[#fff5f6]"
+                        }`}
+                      >
+                        <span className="tabular-nums">{dayNum}</span>
+                        {isToday && !isSelected && (
+                          <span className="absolute bottom-1 h-1 w-1 rounded-full bg-[#c88a2e]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {selectedIsSunday && isPostage && (
+                <p className="mt-4 rounded-xl bg-[#f2eae0] px-3.5 py-2.5 text-xs font-medium text-[#5c4a3e]">
+                  You selected a Sunday for UK Postage — your chilled Evri
+                  parcel will dispatch first thing Monday morning.
+                </p>
+              )}
+            </section>
+
+            {/* Step 3: Time Slot */}
+            <section className="rounded-3xl border border-[#e5d9c8] bg-white p-6 shadow-xs sm:p-7">
+              <div className="flex items-center gap-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b91c2e] text-xs font-bold text-white">
+                  3
+                </span>
+                <h2 className="font-display text-xl font-semibold text-[#1c1410]">
                   Select a Time Slot
                 </h2>
-                <TimeSlotPicker
-                  slots={selectedAvailability?.slots ?? []}
-                  selectedSlot={state.timeSlot}
-                  onSelect={setTimeSlot}
-                  slotStates={slotStates}
-                />
-                <p className="mt-3 max-w-xl text-xs text-gray-500">
-                  Live slot availability is shown for your selected delivery option. Unpaid bookings only hold a slot briefly before it reopens.
-                </p>
-              </section>
+              </div>
+
+              <div className="mt-5 grid gap-3.5 sm:grid-cols-2">
+                {!selected && <p>No available times for this option.</p>}
+                {selected?.slots.map((slot) => {
+                  const active = booking.timeSlotId === slot.id && slot.remainingByDelivery[booking.deliveryType] > 0;
+                  const left = slot.remainingByDelivery[booking.deliveryType];
+                  return (
+                    <button
+                      key={slot.id}
+                      disabled={left <= 0}
+                      type="button"
+                      onClick={() => updateBooking({ timeSlotId: slot.id, slotLabel: slot.label })}
+                      aria-pressed={active}
+                      className={`flex flex-col items-start disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                        active
+                          ? "border-[#b91c2e] bg-[#b91c2e] text-white shadow-md"
+                          : "border-[#e5d9c8] bg-[#faf6f0] text-[#1c1410] hover:border-[#b91c2e]/50"
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <Clock
+                          className={`h-4 w-4 ${
+                            active ? "text-[#fde6b5]" : "text-[#a86f1c]"
+                          }`}
+                        />
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            active
+                              ? "bg-white/20 text-white"
+                              : "bg-[#e9f7ef] text-[#1f7a4c]"
+                          }`}
+                        >
+                          {left} slots left
+                        </span>
+                      </div>
+                      <span className="mt-3 font-display text-lg font-semibold">
+                        {slot.label}
+                      </span>
+                      <span
+                        className={`mt-0.5 text-xs ${
+                          active ? "text-[#ffe4e8]" : "text-[#6d5b4e]"
+                        }`}
+                      >
+                        {left > 0 ? "Available" : "Sold out"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="mt-4 text-xs leading-relaxed text-[#7a6759]">
+                Live slot availability updates for your selected delivery
+                option. Unpaid bookings hold a slot briefly before reopening.
+              </p>
+
+              {/* Before You Book checklist */}
+              <div className="mt-6 rounded-2xl border border-[#ece2d4] bg-[#faf6f0] p-4">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#5c4a3e]">
+                  <Info className="h-4 w-4 text-[#a86f1c]" />
+                  <span>Before You Book</span>
+                </div>
+                <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-[#5c4a3e]">
+                  <li>
+                    • Same-day Cardiff pickup and delivery close at 6:00 PM on
+                    your booking day.
+                  </li>
+                  <li>
+                    • UK Mainland Evri postage requires 24-hour advance notice
+                    and cannot be placed same-day.
+                  </li>
+                  <li>
+                    • Need party trays or event catering? Use our{" "}
+                    <Link
+                      href="/contact"
+                      className="font-semibold text-[#b91c2e] underline underline-offset-2"
+                    >
+                      Catering Enquiry
+                    </Link>{" "}
+                    form for a tailored quote.
+                  </li>
+                </ul>
+              </div>
+
+              {subtotal < minimumOrder(booking.deliveryType, settings) && (
+              <p role="status" className="text-sm font-semibold text-[#991627]">
+                Add {formatGBP(minimumOrder(booking.deliveryType, settings) - subtotal)} more or choose another delivery option.
+              </p>
             )}
 
             {/* Continue CTA */}
-            {canProceed && (
-              <div className="sticky bottom-4 z-10 md:static">
-                <button
-                  onClick={() => {
-                    trackClientEvent("advance_to_checkout", "book", {
-                      deliveryType: state.deliveryType,
-                      bookingDate: state.bookingDate,
-                      timeSlot: state.timeSlot,
-                    });
-                    router.push("/checkout");
-                  }}
-                  className="btn-primary w-full max-w-xl flex items-center justify-center gap-2 py-4 text-base shadow-xl shadow-brand-red/20"
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                <Link
+                  href="/#menu"
+                  className="rounded-full border border-[#dfd2c0] px-5 py-3 text-sm font-semibold text-[#1c1410] transition-colors hover:bg-[#f2eae0]"
                 >
-                  Continue to Your Details
-                  <ArrowRight size={18} />
+                  ← Add More Items
+                </Link>
+                <button
+                  type="button"
+                  disabled={!canProceed}
+                  onClick={() => {
+                  trackClientEvent("advance_to_checkout", "book", {
+                    deliveryType: booking.deliveryType, bookingDate: booking.dateIso, timeSlot: booking.timeSlotId,
+                  });
+                  router.push("/checkout");
+                }}
+                  className={`inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-white shadow-sm transition-all ${
+                    canProceed
+                      ? "cursor-pointer bg-[#b91c2e] hover:bg-[#991627] active:scale-[0.98]"
+                      : "cursor-not-allowed bg-[#cbbba8]"
+                  }`}
+                >
+                  <span>Continue to Your Details</span>
+                  <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
-            )}
-
-            <section className="card max-w-xl p-5 space-y-3">
-              <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest">Before You Book</h2>
-              <ul className="space-y-2 text-sm text-gray-300">
-                <li>Orders close at 6:00 PM on the day of your selected booking date for same-day pickup or delivery.</li>
-                <li>Postal orders require 24-hour advance notice and cannot be placed same-day.</li>
-                <li>Slots remain live and can sell out while unpaid bookings expire.</li>
-                <li>If you need a larger catering order, use the Contact Us tab for a custom arrangement.</li>
-              </ul>
             </section>
           </div>
 
-          {/* ── Sidebar ────────────────────────────────────────── */}
-          <aside className="lg:w-72 shrink-0">
-            <BookingOrderSummary deliveryFee={deliveryFee} total={total} />
-          </aside>
+          {/* Right Sticky Order Summary */}
+          <div className="lg:sticky lg:top-24 lg:col-span-4">
+            <OrderSummaryCard showBookingMeta showEditLinks />
+          </div>
         </div>
       </div>
-
-      {/* ── Cart drawer ────────────────────────────────────────── */}
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
-
-      {/* ── Floating cart button ────────────────────────────────── */}
-      <FloatingCartButton onClick={() => setCartOpen(true)} />
     </main>
   );
 }

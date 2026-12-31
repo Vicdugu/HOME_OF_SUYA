@@ -1,15 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import { CartProvider } from "@/context/CartContext";
-import FooterWrapper from "@/components/ui/FooterWrapper";
-import GlobalHeader from "@/components/ui/GlobalHeader";
-import CookieConsent from "@/components/ui/CookieConsent";
+import { Storefront } from "@/components/Storefront";
 import { MaintenanceModechecker } from "@/components/MaintenanceModeChecker";
-import { ToastContainer } from "@/components/ToastContainer";
 import ServiceWorkerRegister from "@/components/ui/ServiceWorkerRegister";
 import InstallBanner from "@/components/ui/InstallBanner";
 
+const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces" });
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const viewport: Viewport = {
@@ -17,7 +15,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Home of Suya — BBQ Booking",
+  title: "Home of Suya — Northern Nigerian Suya & BBQ in Cardiff",
   description:
     "Order authentic Home of Suya meals — select your favourite BBQ dishes, choose a date, and get them delivered or pick up.",
   metadataBase: new URL(
@@ -70,19 +68,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${fraunces.variable} ${jakarta.variable}`}>
       <body className="min-h-screen bg-white">
-        <CartProvider>
-          <MaintenanceModechecker>
-            <InstallBanner />
-            <GlobalHeader />
-            {children}
-            <FooterWrapper />
-            <CookieConsent />
-            <ToastContainer />
-            <ServiceWorkerRegister />
-          </MaintenanceModechecker>
-        </CartProvider>
+        <MaintenanceModechecker>
+          <InstallBanner />
+          <Storefront>{children}</Storefront>
+          <ServiceWorkerRegister />
+        </MaintenanceModechecker>
       </body>
     </html>
   );

@@ -1,138 +1,482 @@
+import React from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { Flame, MapPin, Clock, PartyPopper, ShoppingBag } from "lucide-react";
-import { HeaderLogo } from "@/components/ui/HeaderLogo";
-import { ClientMenuSection } from "@/app/_components/ClientMenuSection";
-import type { MealDTO } from "@/types";
+import {
+  Flame,
+  ArrowRight,
+  Clock,
+  MapPin,
+  Truck,
+  Package,
+  Sparkles,
+  ChefHat,
+  UtensilsCrossed,
+  Smartphone,
+  ShieldCheck,
+} from "lucide-react";
+import { DeliveryBadge, MenuSection } from "@/components/MenuSection";
+import { BUSINESS, DELIVERY_OPTIONS } from "@/lib/business";
 
-// Revalidate static page every 60 seconds
-export const revalidate = 60;
+const ORDER_STEPS = [
+  {
+    step: "01",
+    title: "Build your grill box",
+    text: "Pick your Suya size, included Masa or roasted corn, veggies, and chilled Northern drinks.",
+  },
+  {
+    step: "02",
+    title: "Choose date & delivery",
+    text: "Reserve a free Cardiff pickup, doorstep CF delivery, or Evri UK next-day postage slot.",
+  },
+  {
+    step: "03",
+    title: "Enter your details",
+    text: "Share your WhatsApp number for live kitchen updates plus any spice or allergy notes.",
+  },
+  {
+    step: "04",
+    title: "Pay securely with SumUp",
+    text: "Complete your payment and track your order with your booking reference.",
+  },
+];
 
-async function getMeals(): Promise<MealDTO[]> {
-  try {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const res = await fetch(`${baseUrl}/api/meals`, {
-      // Ensure data is fresh at build time
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) return [];
-    return res.json();
-  } catch {
-    return [];
-  }
-}
+const CRAFT_PILLARS = [
+  {
+    icon: Flame,
+    title: "Open-Flame Charcoal Sear",
+    body: "Every cut of lamb, beef, and chicken is seared over glowing coals for unmistakable street-grill smokiness without drying out the meat.",
+  },
+  {
+    icon: Sparkles,
+    title: "House-Blended Roasted Yaji",
+    body: "Richly toasted groundnuts pounded with dried red pepper, fragrant ginger, cloves, and warm Northern spices for layered heat and crunch.",
+  },
+  {
+    icon: UtensilsCrossed,
+    title: "Masa, Crunch & Chilled Drinks",
+    body: "Balanced with crisp sliced red onions, fresh cabbage, lacy fermented rice Masa, sweet charred corn, and small-batch Zobo, Fura & Kunu Aya.",
+  },
+];
 
-export default async function MenuPage() {
-  const meals = await getMeals();
-
+export default function HomePage() {
   return (
-    <main className="min-h-screen bg-white pt-16 sm:pt-0">
-      {/* ── Hero ─────────────────────────────────────────────────── */}
-      <header className="relative isolate overflow-hidden border-b border-brand-gold/15 bg-brand-gradient">
+    <main>
+      {/* HERO SECTION */}
+      <section className="relative overflow-hidden bg-[#120d0a] text-[#faf6f0]">
+        {/* Atmospheric ember glow */}
         <div
-          className="absolute inset-0 opacity-80"
-          style={{
-            backgroundImage: `radial-gradient(circle at 18% 22%, rgba(255,208,96,0.34) 0%, transparent 30%),
-                              radial-gradient(circle at 82% 18%, rgba(196,30,58,0.28) 0%, transparent 34%),
-                              radial-gradient(circle at 50% 120%, rgba(255,255,255,0.08) 0%, transparent 42%)`,
-          }}
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-32 -top-24 h-[520px] w-[520px] rounded-full bg-[#b91c2e]/25 blur-[130px]"
         />
-        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-brand-black via-brand-black/70 to-transparent" />
-        <div className="absolute inset-0 bg-[linear-gradient(120deg,transparent_0%,rgba(255,255,255,0.06)_38%,transparent_55%)] opacity-30" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 right-0 h-[440px] w-[440px] rounded-full bg-[#c88a2e]/20 blur-[120px]"
+        />
+        <div
+          aria-hidden="true"
+          className="ember-grain pointer-events-none absolute inset-0 opacity-60"
+        />
 
-        <div className="absolute left-4 top-4 z-10 md:left-6 md:top-4">
-          <HeaderLogo size="customer" />
-        </div>
+        <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-16 lg:px-8 lg:pb-28 lg:pt-20">
+          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+            {/* Editorial Copy */}
+            <div className="lg:col-span-7">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#dfa447]/35 bg-[#231812]/90 px-4 py-1.5 text-xs font-semibold tracking-wide text-[#f2ca7d]">
+                <Flame className="h-3.5 w-3.5 text-[#df3b4e]" />
+                <span>Fresh off the charcoal grill · Cardiff &amp; UK-Wide</span>
+              </div>
 
-        <div className="relative mx-auto max-w-[68rem] px-4 pb-3 pt-8 md:px-6 md:pb-6 md:pt-16 lg:px-8 lg:pt-18">
-          <div className="max-w-2xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-brand-gold/30 bg-black/25 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.24em] text-brand-gold backdrop-blur-sm">
-              <Flame size={12} className="text-brand-gold" />
-              Fresh off the grill
-            </div>
-
-            <div className="mt-2 space-y-1">
-              <h1 className="text-[1.75rem] font-black leading-none tracking-[-0.04em] text-white md:text-[3.2rem] xl:text-[4rem]">
-                Home of Suya / BBQ
-              </h1>
-              <h2 className="bg-gold-gradient bg-clip-text text-[0.9rem] font-bold leading-tight tracking-[-0.02em] text-transparent md:text-[1.6rem] xl:text-[1.9rem]">
-                layered with fire, spice and crunchy flavours
-              </h2>
-            </div>
-
-            <p className="mt-2 hidden text-sm leading-6 text-white md:block md:max-w-2xl md:text-sm md:mx-auto">
-              Nigerian barbecue built around smoky meat, pepper heat, and the fresh bite of onions, cabbage, drinks and other delicacies.
-            </p>
-
-            <div className="mt-3 flex flex-col items-stretch justify-center gap-2 sm:gap-2.5">
-              <Link
-                href="#menu"
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-red px-5 py-2.5 text-xs font-black uppercase tracking-[0.12em] text-white shadow-lg shadow-brand-red/25 transition-transform transition-colors hover:-translate-y-0.5 hover:bg-brand-red-light sm:px-6 sm:py-3 sm:text-sm"
-              >
-                <ShoppingBag size={16} />
-                Order Now
-              </Link>
-              <Link
-                href="/contact"
-                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/70 bg-[#f8f1e4] px-5 py-2.5 text-xs font-black uppercase tracking-[0.12em] text-[#111111] shadow-lg shadow-black/20 transition-transform transition-colors hover:-translate-y-0.5 hover:bg-white sm:px-6 sm:py-3 sm:text-sm"
-              >
-                <PartyPopper size={16} />
-                Catering / Contact Us
-              </Link>
-            </div>
-
-            {/* Desktop: 2 badges side-by-side */}
-            <div className="mt-3 hidden sm:flex sm:flex-row sm:items-center sm:justify-center sm:gap-3">
-              <span className="flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[10px] text-white backdrop-blur-sm sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs">
-                <Clock size={12} className="text-brand-gold shrink-0" />
-                <span>Monday to Saturday</span>
-              </span>
-              <span className="flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[10px] text-white backdrop-blur-sm sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs">
-                <MapPin size={12} className="text-brand-gold shrink-0" />
-                <span>Pickup · Cardiff Delivery · UK Postage</span>
-              </span>
-            </div>
-
-            {/* Mobile: Time badge + delivery options in single line */}
-            <div className="mt-3 flex flex-col gap-1.5 sm:hidden">
-              <span className="flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[10px] text-white backdrop-blur-sm">
-                <Clock size={12} className="text-brand-gold shrink-0" />
-                <span>Mon-Sat</span>
-              </span>
-              <span className="flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[10px] text-white backdrop-blur-sm">
-                <MapPin size={12} className="text-brand-gold shrink-0" />
-                <span className="line-clamp-1">UK Postage · Cardiff Delivery · Pickup</span>
-              </span>
-            </div>
-
-          </div>
-
-        </div>
-      </header>
-
-      {/* ── How it works ─────────────────────────────────────────── */}
-      <section className="bg-black border-b border-surface-border">
-        <div className="max-w-5xl mx-auto px-4 py-2">
-          <ol className="flex flex-row items-center justify-center gap-2 sm:gap-5 text-xs text-white overflow-x-auto sm:overflow-visible">
-            {[
-              { step: "1", label: "Pick your meals below" },
-              { step: "2", label: "Choose date & delivery" },
-              { step: "3", label: "Enter your details" },
-              { step: "4", label: "Pay & get confirmed" },
-            ].map(({ step, label }, idx) => (
-              <li key={step} className="flex items-center gap-1 sm:gap-2 shrink-0 sm:shrink">
-                {idx === 0 && <span className="hidden sm:inline mr-2">Steps to order</span>}
-                <span className="h-5 w-5 rounded-full bg-brand-red text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                  {step}
+              <h1 className="mt-6 font-display text-4xl font-semibold leading-[1.06] tracking-tight text-white sm:text-6xl lg:text-[64px]">
+                Home of Suya
+                <span className="mt-1 block font-normal italic text-[#dfa447]">
+                  fire, spice &amp; crunch.
                 </span>
-                <span className="hidden sm:inline">{label}</span>
-              </li>
-            ))}
-          </ol>
+              </h1>
+
+              <p className="mt-6 max-w-xl text-base leading-relaxed text-[#d7c8b8] sm:text-lg">
+                Authentic Northern Nigerian barbecue built around smoky
+                charcoal-grilled meat, toasted peanut yaji heat, the crisp bite
+                of fresh red onions and cabbage, lacy golden Masa, and chilled
+                heritage drinks.
+              </p>
+
+              {/* Action Buttons */}
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                <a
+                  href="#menu"
+                  className="inline-flex items-center justify-center gap-2.5 rounded-full bg-[#b91c2e] px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#b91c2e]/25 transition-all hover:bg-[#991627] active:scale-[0.98] sm:text-base"
+                >
+                  <span>Explore the Menu</span>
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+
+                <Link
+                  href="/contact"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[#dfa447]/45 bg-[#1e1510]/90 px-7 py-3.5 text-sm font-semibold text-[#faf6f0] transition-colors hover:border-[#dfa447] hover:bg-[#2a1d16] sm:text-base"
+                >
+                  <ChefHat className="h-4 w-4 text-[#dfa447]" />
+                  <span>Catering &amp; Events</span>
+                </Link>
+              </div>
+
+              {/* Service Trust Row */}
+              <dl className="mt-10 grid max-w-xl grid-cols-1 gap-4 border-t border-[#2d211a] pt-7 sm:grid-cols-3">
+                <div className="flex items-start gap-2.5">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#dfa447]" />
+                  <div>
+                    <dt className="text-xs font-semibold text-white">
+                      Grill schedule
+                    </dt>
+                    <dd className="mt-0.5 text-xs text-[#ab9784]">
+                      Same-day by 6:00 PM
+                    </dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#dfa447]" />
+                  <div>
+                    <dt className="text-xs font-semibold text-white">
+                      Cardiff Kitchen
+                    </dt>
+                    <dd className="mt-0.5 text-xs text-[#ab9784]">
+                      Free Pickup · Local Delivery
+                    </dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#dfa447]" />
+                  <div>
+                    <dt className="text-xs font-semibold text-white">
+                      UK Next-Day
+                    </dt>
+                    <dd className="mt-0.5 text-xs text-[#ab9784]">
+                      Evri chilled mainland postage
+                    </dd>
+                  </div>
+                </div>
+              </dl>
+            </div>
+
+            {/* Editorial Visual Showcase (Real Home of Suya Photography) */}
+            <div className="relative lg:col-span-5">
+              <div className="relative mx-auto max-w-md lg:max-w-none">
+                {/* Main featured platter photo */}
+                <div className="relative aspect-[4/4.3] overflow-hidden rounded-[2rem] border border-[#3d2e26] bg-[#1c1410] shadow-2xl">
+                  <Image
+                    src="/images/beef-suya.jpg"
+                    alt="Home of Suya charcoal-grilled Beef Suya platter with golden Masa, fresh red onions, cabbage, and tomatoes"
+                    fill
+                    preload
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    className="object-cover"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#120d0a]/85 via-transparent to-[#120d0a]/15" />
+
+                  <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-3">
+                    <div>
+                      <span className="inline-block rounded-full bg-[#b91c2e] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
+                        House Favourite
+                      </span>
+                      <p className="mt-1.5 font-display text-xl font-semibold text-white">
+                        Smoky Suya &amp; Golden Masa
+                      </p>
+                      <p className="text-xs text-[#e0d2c2]">
+                        Lamb, Beef &amp; Chicken
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Inset floating Lamb Suya skewer detail card */}
+                <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-[#3d2e26] bg-[#1a120e]/95 p-3 shadow-xl backdrop-blur-md sm:absolute sm:-left-10 sm:top-8 sm:mt-0 sm:max-w-[235px]">
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#4a372d]">
+                    <Image
+                      src="/images/lamb-suya.jpg"
+                      alt="Charcoal-grilled Lamb Suya skewers coated in yaji spice"
+                      fill
+                      sizes="56px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#dfa447]">
+                      Authentic Yaji
+                    </p>
+                    <p className="font-display text-sm font-semibold text-white">
+                      Charcoal Lamb Suya
+                    </p>
+                    <p className="text-xs text-[#bba894]">
+                      Toasted peanut spice
+                    </p>
+                  </div>
+                </div>
+
+                {/* Floating chilled drinks tag */}
+                <div className="hidden items-center gap-2 rounded-full border border-[#dfa447]/35 bg-[#1a120e]/95 px-3.5 py-2 text-xs font-semibold text-[#f2eae0] shadow-xl backdrop-blur-md sm:absolute sm:-right-4 sm:bottom-24 sm:inline-flex">
+                  <span className="h-2 w-2 rounded-full bg-[#4ade80]" />
+                  <span>Zobo · Fura · Kunu Aya</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* ── Client-side menu section ──────────────────────────── */}
-      <ClientMenuSection meals={meals} />
+      {/* 4-STEP ORDERING JOURNEY */}
+      <section
+        id="how-it-works"
+        className="scroll-mt-20 border-y border-[#e5d9c8] bg-[#f2eae0] py-12 sm:py-14"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {ORDER_STEPS.map((item) => (
+              <div
+                key={item.step}
+                className="flex items-start gap-4 rounded-2xl border border-[#e5d9c8]/80 bg-[#faf6f0]/80 p-5"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#b91c2e] font-display text-sm font-bold text-white shadow-xs">
+                  {item.step}
+                </span>
+                <div>
+                  <h2 className="font-display text-base font-semibold text-[#1c1410]">
+                    {item.title}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5c4a3e]">
+                    {item.text}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* INTERACTIVE MENU SECTION */}
+      <MenuSection />
+
+      {/* HERITAGE & CRAFT STORY SECTION */}
+      <section className="relative overflow-hidden bg-[#120d0a] py-20 text-[#faf6f0] sm:py-24">
+        <div
+          aria-hidden="true"
+          className="ember-grain pointer-events-none absolute inset-0 opacity-45"
+        />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-12 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#dfa447]">
+                A Genuine Taste of Home
+              </p>
+              <h2 className="mt-3 font-display text-3xl font-semibold leading-tight text-white sm:text-5xl">
+                Northern Nigerian Suya, crafted without shortcuts.
+              </h2>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-[#cab8a5]">
+                Rooted in Northern Nigerian grill traditions, every order from
+                our Cardiff kitchen balances deep woodsmoke, nutty toasted yaji
+                heat, and cooling fresh accompaniments.
+              </p>
+
+              <div className="mt-8 space-y-6">
+                {CRAFT_PILLARS.map((pillar) => {
+                  const Icon = pillar.icon;
+                  return (
+                    <div key={pillar.title} className="flex items-start gap-4">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#3d2e26] bg-[#1e1510] text-[#dfa447]">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-lg font-semibold text-white">
+                          {pillar.title}
+                        </h3>
+                        <p className="mt-1 text-sm leading-relaxed text-[#b8a592]">
+                          {pillar.body}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Dual craft imagery */}
+            <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:col-span-6">
+              <div className="space-y-4 sm:space-y-6">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-[#3d2e26] bg-[#1c1410]">
+                  <Image
+                    src="/images/masa-sauce.jpg"
+                    alt="Freshly griddled golden Northern Nigerian Masa rice cakes"
+                    fill
+                    sizes="(max-width: 1024px) 50vw, 25vw"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="rounded-2xl border border-[#3d2e26] bg-[#1b130e] p-4">
+                  <p className="font-display text-lg font-semibold text-[#dfa447]">
+                    100% Freshly Grilled
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#bba894]">
+                    Every slot is batch-capped so your Suya comes straight off
+                    the fire at peak flavour.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-4 pt-8 sm:space-y-6">
+                <div className="rounded-2xl border border-[#3d2e26] bg-[#1b130e] p-4">
+                  <p className="font-display text-lg font-semibold text-white">
+                    Small-Batch Drinks
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#bba894]">
+                    Chilled Zobo, creamy Fura, sweet Kunu Aya &amp; fresh Ginger
+                    made in-house.
+                  </p>
+                </div>
+                <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-[#3d2e26] bg-[#1c1410]">
+                  <Image
+                    src="/images/northern-drinks.jpg"
+                    alt="Chilled bottles of Zobo, Fura, Kunu Aya, and Ginger drink"
+                    fill
+                    sizes="(max-width: 1024px) 50vw, 25vw"
+                    className="object-cover"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* DELIVERY & POSTAGE EXPLAINER */}
+      <section
+        id="delivery"
+        className="scroll-mt-20 bg-[#faf6f0] py-20 sm:py-24"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#b91c2e]">
+              Cardiff &amp; Across Britain
+            </p>
+            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-[#1c1410] sm:text-5xl">
+              Three easy ways to enjoy Home of Suya
+            </h2>
+            <p className="mt-3 text-base text-[#5c4a3e]">
+              Whether you&apos;re around the corner in Cardiff or ordering from
+              anywhere on the UK mainland, we pack every grill box with care.
+            </p>
+          </div>
+
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {DELIVERY_OPTIONS.map((option) => {
+              const Icon =
+                option.id === "PICKUP"
+                  ? MapPin
+                  : option.id === "CARDIFF"
+                  ? Truck
+                  : Package;
+              return (
+                <div
+                  key={option.id}
+                  className="flex flex-col justify-between rounded-3xl border border-[#e5d9c8] bg-white p-7 shadow-xs"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fbf0da] text-[#a86f1c]">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="rounded-full bg-[#1c1410] px-3.5 py-1 text-xs font-bold text-[#dfa447]">
+                        <DeliveryBadge type={option.id} />
+                      </span>
+                    </div>
+                    <h3 className="mt-5 font-display text-2xl font-semibold text-[#1c1410]">
+                      {option.label}
+                    </h3>
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#5c4a3e]">
+                      {option.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-6 flex items-center gap-2 border-t border-[#f0e6d8] pt-4 text-xs font-semibold text-[#7c4d0f]">
+                    <Clock className="h-4 w-4 text-[#a86f1c]" />
+                    <span>{option.leadTimeNote}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 rounded-2xl border border-[#e5d9c8] bg-[#f2eae0] px-6 py-4 text-xs font-medium text-[#5c4a3e]">
+            <span className="inline-flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-[#1f7a4c]" />
+              Check live dates and times when booking
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <Smartphone className="h-4 w-4 text-[#b91c2e]" />
+              WhatsApp &amp; email confirmation updates on every booking
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* CATERING & APP INSTALL CTA BAND */}
+      <section className="bg-[#faf6f0] pb-20 sm:pb-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="relative overflow-hidden rounded-[2.25rem] bg-gradient-to-br from-[#23110e] via-[#170d0a] to-[#120d0a] px-7 py-12 text-[#faf6f0] shadow-2xl sm:px-12 sm:py-16">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#b91c2e]/30 blur-[90px]"
+            />
+            <div className="relative grid items-center gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-8">
+                <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#dfa447]">
+                  Hosting a Party or Celebration?
+                </p>
+                <h2 className="mt-2 font-display text-3xl font-semibold text-white sm:text-4xl">
+                  Bring charcoal-grilled Suya trays &amp; Masa to your event.
+                </h2>
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#d4c4b2] sm:text-base">
+                  From birthdays, weddings, and housewarmings to office lunches,
+                  we prepare generous bulk trays, delivered catering, and
+                  full-service spreads tailored to your guest count and budget.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
+                <Link
+                  href="/contact"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#b91c2e] px-6 py-3.5 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-[#991627]"
+                >
+                  <span>Request Catering Quote</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/install"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[#4a372d] bg-[#1e1510] px-5 py-3.5 text-sm font-semibold text-[#f2eae0] transition-colors hover:border-[#dfa447]"
+                >
+                  <Smartphone className="h-4 w-4 text-[#dfa447]" />
+                  <span>Install App</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Direct contact strip */}
+          <p className="mt-6 text-center text-xs text-[#7a6759]">
+            Questions about allergens or a same-day order? Call us on{" "}
+            <a
+              href={BUSINESS.phoneHref}
+              className="font-semibold text-[#1c1410] underline decoration-[#c88a2e] underline-offset-2"
+            >
+              {BUSINESS.phoneDisplay}
+            </a>{" "}
+            or email{" "}
+            <a
+              href={BUSINESS.emailHref}
+              className="font-semibold text-[#1c1410] underline decoration-[#c88a2e] underline-offset-2"
+            >
+              {BUSINESS.email}
+            </a>
+            .
+          </p>
+        </div>
+      </section>
     </main>
   );
 }

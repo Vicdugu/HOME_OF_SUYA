@@ -1,343 +1,462 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Mail, PartyPopper, Phone, Send, User } from "lucide-react";
-import { FormField, inputCls } from "@/components/ui/FormField";
+import {
+  ChefHat,
+  CheckCircle2,
+  Mail,
+  Phone,
+  MapPin,
+  Users,
+  Calendar,
+  Sparkles,
+  AlertCircle,
+  ArrowLeft,
+} from "lucide-react";
+import { BUSINESS } from "@/lib/business";
 
-type ContactFormValues = {
-  fullName: string;
-  email: string;
-  phone: string;
-  eventDate: string;
-  guestCount: string;
-  venue: string;
-  budget: string;
-  serviceStyle: "PICKUP" | "DELIVERY" | "FULL_SERVICE" | "UNSURE";
-  deliveryArea: string;
-  message: string;
+const SERVICE_STYLES = {
+  "Not sure yet": "UNSURE",
+  "Pickup trays": "PICKUP",
+  "Delivered catering": "DELIVERY",
+  "Full service event": "FULL_SERVICE",
 };
 
-type ContactFormErrors = Partial<Record<keyof ContactFormValues, string>>;
-
-const EMPTY_FORM: ContactFormValues = {
-  fullName: "",
-  email: "",
-  phone: "",
-  eventDate: "",
-  guestCount: "",
-  venue: "",
-  budget: "",
-  serviceStyle: "UNSURE",
-  deliveryArea: "",
-  message: "",
-};
-
-function validate(form: ContactFormValues): ContactFormErrors {
-  const errors: ContactFormErrors = {};
-
-  if (!form.fullName.trim()) {
-    errors.fullName = "Name is required";
-  }
-
-  if (!form.email.trim()) {
-    errors.email = "Email is required";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-    errors.email = "Enter a valid email address";
-  }
-
-  if (form.phone.trim() && !/^[\d\s+\-().]{7,20}$/.test(form.phone.trim())) {
-    errors.phone = "Enter a valid phone number";
-  }
-
-  if (form.guestCount.trim() && (!/^\d+$/.test(form.guestCount.trim()) || Number(form.guestCount) <= 0)) {
-    errors.guestCount = "Enter a valid guest count";
-  }
-
-  if (!form.message.trim()) {
-    errors.message = "Please tell us about your enquiry";
-  } else if (form.message.trim().length < 10) {
-    errors.message = "Please provide a little more detail";
-  }
-
-  return errors;
-}
+const CATERING_FORMATS = [
+  {
+    title: "Party Suya & Masa Trays",
+    detail:
+      "Generous sharing trays of Lamb, Beef, and Chicken Suya, crispy Masa, roasted corn, and fresh veggies ready for collection.",
+  },
+  {
+    title: "Delivered Catering Spread",
+    detail:
+      "Freshly fired trays and chilled bottles of Zobo, Fura, Kunu Aya & Ginger delivered directly to your Cardiff or South Wales venue.",
+  },
+  {
+    title: "Full-Service Celebrations",
+    detail:
+      "Bespoke packages for weddings, birthdays, corporate lunches, and community gatherings tailored to your guest count and budget.",
+  },
+];
 
 export default function ContactPage() {
-  const [form, setForm] = useState<ContactFormValues>(EMPTY_FORM);
-  const [errors, setErrors] = useState<ContactFormErrors>({});
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [eventDate, setEventDate] = useState("");
+  const [guestCount, setGuestCount] = useState("");
+  const [venue, setVenue] = useState("");
+  const [budget, setBudget] = useState("");
+  const [serviceStyle, setServiceStyle] = useState<keyof typeof SERVICE_STYLES>("Not sure yet");
+  const [postcode, setPostcode] = useState("");
+  const [details, setDetails] = useState("");
+
   const [submitting, setSubmitting] = useState(false);
-  const [status, setStatus] = useState<string>("");
-  const [submitError, setSubmitError] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
-  function setField(field: keyof ContactFormValues, value: string) {
-    setForm((current) => ({ ...current, [field]: value }));
-    if (errors[field]) {
-      setErrors((current) => ({ ...current, [field]: undefined }));
-    }
-    if (submitError) {
-      setSubmitError("");
-    }
-    if (status) {
-      setStatus("");
-    }
-  }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const nextErrors = validate(form);
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      setSubmitError("");
-      setStatus("");
+    if (!fullName.trim() || !email.trim() || !details.trim()) {
+      setError(
+        "Please enter your name, email address, and a few details about your event."
+      );
       return;
     }
 
     setSubmitting(true);
-    setSubmitError("");
-    setStatus("");
-
     try {
-      const response = await fetch("/api/contact", {
+      const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fullName: form.fullName.trim(),
-          email: form.email.trim(),
-          phone: form.phone.trim(),
-          eventDate: form.eventDate,
-          guestCount: form.guestCount,
-          venue: form.venue.trim(),
-          budget: form.budget.trim(),
-          serviceStyle: form.serviceStyle,
-          deliveryArea: form.deliveryArea.trim(),
-          message: form.message.trim(),
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          eventDate,
+          guestCount,
+          venue: venue.trim(),
+          budget: budget.trim(),
+          serviceStyle: SERVICE_STYLES[serviceStyle],
+          deliveryArea: postcode.trim().toUpperCase(),
+          message: details.trim(),
         }),
       });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          typeof data.error === "string" ? data.error : "Could not send your enquiry"
-        );
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to submit your enquiry right now.");
+        return;
       }
-
-      setForm(EMPTY_FORM);
-      setErrors({});
-      setStatus(
-        typeof data.message === "string"
-          ? data.message
-          : "Thanks. Your enquiry has been sent to the team."
-      );
-    } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Could not send your enquiry");
+      setSubmittedRef(data.enquiryId);
+    } catch {
+      setError("Network error while sending your enquiry. Please try again.");
     } finally {
       setSubmitting(false);
     }
-  }
+  };
 
   return (
-    <main className="min-h-screen bg-white">
-      <div className="bg-surface-dark border-b border-surface-border sticky top-0 z-20">
-        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+    <main className="min-h-screen bg-[#faf6f0] pb-20">
+      {/* Header Banner */}
+      <section className="relative overflow-hidden bg-[#120d0a] py-14 text-[#faf6f0] sm:py-20">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#b91c2e]/25 blur-[110px]"
+        />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Link
-            href="/book"
-            className="flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors text-sm shrink-0"
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#dfa447] hover:underline"
           >
-            <ArrowLeft size={15} />
-            Back to booking
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Home
           </Link>
-          <span className="text-gray-400 text-sm">Contact Us</span>
+          <div className="mt-4 max-w-3xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#dfa447]/35 bg-[#231812] px-3.5 py-1 text-xs font-semibold text-[#f2ca7d]">
+              <ChefHat className="h-3.5 w-3.5 text-[#df3b4e]" />
+              Hosting a Party or Group Event
+            </span>
+            <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+              Catering &amp; Contact Us
+            </h1>
+            <p className="mt-3 text-base leading-relaxed text-[#d4c4b2]">
+              Use this form for party catering, bulk Suya &amp; Masa trays,
+              private celebrations, or any bespoke booking that needs a custom
+              quote.
+            </p>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
-          <section className="space-y-6">
-            <div className="rounded-3xl border border-brand-gold/30 bg-gradient-to-br from-brand-red/20 via-surface-dark to-brand-black p-6 shadow-xl shadow-brand-red/10">
-              <div className="inline-flex items-center gap-2 rounded-full border border-brand-gold/30 bg-black/20 px-3 py-1 text-[10px] font-black uppercase tracking-[0.24em] text-brand-gold">
-                <PartyPopper size={13} />
-                Hosting a Party
+      <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+        <div className="grid items-start gap-8 lg:grid-cols-12">
+          {/* Form */}
+          <div className="lg:col-span-8">
+            {submittedRef ? (
+              <div className="rounded-3xl border border-[#e5d9c8] bg-white p-8 text-center shadow-sm sm:p-12">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#e9f7ef] text-[#1f7a4c]">
+                  <CheckCircle2 className="h-9 w-9" />
+                </div>
+                <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-[#1f7a4c]">
+                  Enquiry Received
+                </p>
+                <h2 className="mt-2 font-display text-3xl font-semibold text-[#1c1410]">
+                  We&apos;ve got your catering request!
+                </h2>
+                <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#5c4a3e]">
+                  Reference{" "}
+                  <strong className="font-mono text-[#b91c2e]">
+                    {submittedRef}
+                  </strong>
+                  . Our team will review your event details and reply with a
+                  custom quote shortly.
+                </p>
+                <div className="mt-7 flex flex-wrap justify-center gap-3">
+                  <Link
+                    href="/#menu"
+                    className="rounded-full bg-[#b91c2e] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#991627]"
+                  >
+                    Explore the Menu
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmittedRef(null);
+                      setDetails("");
+                    }}
+                    className="rounded-full border border-[#dfd2c0] px-6 py-3 text-sm font-semibold text-[#1c1410] transition-colors hover:bg-[#f2eae0] cursor-pointer"
+                  >
+                    Send Another Enquiry
+                  </button>
+                </div>
               </div>
-              <h1 className="mt-4 text-3xl font-black text-white sm:text-4xl">
-                Catering Enquiry
-              </h1>
-              <p className="mt-3 max-w-2xl text-sm text-gray-300 sm:text-base">
-                Use this form for party catering, group trays, private events, or any booking that needs a custom quote.
-              </p>
+            ) : (
+              <form
+                onSubmit={handleSubmit}
+                  className="space-y-6 rounded-3xl border border-[#e5d9c8] bg-white p-6 shadow-xs sm:p-8"
+              >
+                <div>
+                  <h2 className="font-display text-2xl font-semibold text-[#1c1410]">
+                    Catering Enquiry Details
+                  </h2>
+                  <p className="mt-1 text-xs text-[#6d5b4e]">
+                    Fields marked with * are required. Share as much as you know
+                    and we&apos;ll help shape the rest.
+                  </p>
+                </div>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-2xl border border-[#f5c2c7] bg-[#fff5f6] px-4 py-3 text-sm text-[#991627]"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="c-name"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Full Name *
+                    </label>
+                    <input
+                      id="c-name"
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Your full name"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="c-email"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Email Address *
+                    </label>
+                    <input
+                      id="c-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="c-phone"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Phone / WhatsApp (Optional)
+                    </label>
+                    <input
+                      id="c-phone"
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+44 7700 000000"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="c-date"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Event Date (Optional)
+                    </label>
+                    <input
+                      id="c-date"
+                      type="date"
+                      value={eventDate}
+                      onChange={(e) => setEventDate(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="c-guests"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Estimated Guest Count
+                    </label>
+                    <input
+                      id="c-guests"
+                      type="number"
+                      min={1}
+                      value={guestCount}
+                      onChange={(e) => setGuestCount(e.target.value)}
+                      placeholder="e.g. 40"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="c-style"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Service Style
+                    </label>
+                    <select
+                      id="c-style"
+                      value={serviceStyle}
+                      onChange={(e) => setServiceStyle(e.target.value as keyof typeof SERVICE_STYLES)}
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    >
+                      {Object.keys(SERVICE_STYLES).map((style) => (
+                        <option key={style} value={style}>
+                          {style}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="c-venue"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Venue / Event Location
+                    </label>
+                    <input
+                      id="c-venue"
+                      type="text"
+                      value={venue}
+                      onChange={(e) => setVenue(e.target.value)}
+                      placeholder="e.g. Cardiff Bay Hall or Home"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="c-postcode"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Delivery Area / Postcode
+                    </label>
+                    <input
+                      id="c-postcode"
+                      type="text"
+                      value={postcode}
+                      onChange={(e) => setPostcode(e.target.value)}
+                      placeholder="e.g. CF10"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="c-budget"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Approximate Budget (Optional)
+                    </label>
+                    <input
+                      id="c-budget"
+                      type="text"
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                      placeholder="e.g. £300 – £600"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="c-details"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Enquiry Details *
+                    </label>
+                    <textarea
+                      id="c-details"
+                  minLength={10}
+                      rows={4}
+                      required
+                      value={details}
+                      onChange={(e) => setDetails(e.target.value)}
+                      placeholder="Tell us about your preferred meats (Lamb, Beef, Chicken Suya), Masa, drinks (Zobo, Fura, Kunu Aya), dietary notes, and service timings..."
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b91c2e] px-8 py-4 text-sm font-semibold text-white shadow-md transition-all hover:bg-[#991627] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-[#cbbba8] sm:w-auto cursor-pointer"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>
+                    {submitting ? "Sending Request..." : "Request Catering Quote"}
+                  </span>
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Sidebar */}
+          <aside className="space-y-6 lg:col-span-4">
+            <div className="rounded-3xl border border-[#e5d9c8] bg-[#16100c] p-6 text-[#f2eae0] shadow-lg">
+              <h2 className="font-display text-xl font-semibold text-white">
+                What to Include
+              </h2>
+              <ul className="mt-4 space-y-3 text-sm text-[#cab8a5]">
+                <li className="flex items-start gap-2.5">
+                  <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#dfa447]" />
+                  <span>Preferred event date and ideal serving time</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Users className="mt-0.5 h-4 w-4 shrink-0 text-[#dfa447]" />
+                  <span>Estimated guest count and meat preferences</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#dfa447]" />
+                  <span>Venue address or Cardiff/UK delivery area</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <ChefHat className="mt-0.5 h-4 w-4 shrink-0 text-[#dfa447]" />
+                  <span>Pickup trays, delivered catering, or full service</span>
+                </li>
+              </ul>
+
+              <div className="mt-6 space-y-2.5 border-t border-[#2c211a] pt-5 text-sm">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#dfa447]">
+                  Direct Kitchen Line
+                </p>
+                <a
+                  href={BUSINESS.phoneHref}
+                  className="flex items-center gap-2.5 text-white hover:text-[#dfa447]"
+                >
+                  <Phone className="h-4 w-4 text-[#dfa447]" />
+                  <span>{BUSINESS.phoneDisplay}</span>
+                </a>
+                <a
+                  href={BUSINESS.emailHref}
+                  className="flex items-center gap-2.5 text-white hover:text-[#dfa447]"
+                >
+                  <Mail className="h-4 w-4 text-[#dfa447]" />
+                  <span>{BUSINESS.email}</span>
+                </a>
+              </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="card p-6 space-y-5">
-              <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest">
-                Catering Details
+            <div className="space-y-3.5 rounded-3xl border border-[#e5d9c8] bg-white p-6">
+              <h2 className="font-display text-lg font-semibold text-[#1c1410]">
+                Catering Formats
               </h2>
-
-              <FormField label="Full Name" htmlFor="fullName" required error={errors.fullName}>
-                <div className="relative">
-                  <User size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                  <input
-                    id="fullName"
-                    type="text"
-                    value={form.fullName}
-                    onChange={(event) => setField("fullName", event.target.value)}
-                    placeholder="e.g. Amina Hassan"
-                    autoComplete="name"
-                    className={`${inputCls(!!errors.fullName)} pl-11`}
-                  />
+              {CATERING_FORMATS.map((fmt) => (
+                <div
+                  key={fmt.title}
+                  className="rounded-2xl bg-[#faf6f0] p-4"
+                >
+                  <h3 className="font-display text-base font-semibold text-[#1c1410]">
+                    {fmt.title}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5c4a3e]">
+                    {fmt.detail}
+                  </p>
                 </div>
-              </FormField>
-
-              <FormField label="Email Address" htmlFor="email" required error={errors.email}>
-                <div className="relative">
-                  <Mail size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                  <input
-                    id="email"
-                    type="email"
-                    value={form.email}
-                    onChange={(event) => setField("email", event.target.value)}
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    className={`${inputCls(!!errors.email)} pl-11`}
-                  />
-                </div>
-              </FormField>
-
-              <FormField label="Phone Number" htmlFor="phone" hint="Optional" error={errors.phone}>
-                <div className="relative">
-                  <Phone size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                  <input
-                    id="phone"
-                    type="tel"
-                    value={form.phone}
-                    onChange={(event) => setField("phone", event.target.value)}
-                    placeholder="e.g. 07..."
-                    autoComplete="tel"
-                    className={`${inputCls(!!errors.phone)} pl-11`}
-                  />
-                </div>
-              </FormField>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Event Date" htmlFor="eventDate" hint="Optional">
-                  <input
-                    id="eventDate"
-                    type="date"
-                    value={form.eventDate}
-                    onChange={(event) => setField("eventDate", event.target.value)}
-                    className={inputCls()}
-                  />
-                </FormField>
-
-                <FormField label="Guest Count" htmlFor="guestCount" hint="Optional" error={errors.guestCount}>
-                  <input
-                    id="guestCount"
-                    type="number"
-                    min="1"
-                    value={form.guestCount}
-                    onChange={(event) => setField("guestCount", event.target.value)}
-                    placeholder="e.g. 40"
-                    className={inputCls(!!errors.guestCount)}
-                  />
-                </FormField>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Venue / Event Location" htmlFor="venue" hint="Optional">
-                  <input
-                    id="venue"
-                    type="text"
-                    value={form.venue}
-                    onChange={(event) => setField("venue", event.target.value)}
-                    placeholder="e.g. Cardiff Bay community hall"
-                    className={inputCls()}
-                  />
-                </FormField>
-
-                <FormField label="Budget" htmlFor="budget" hint="Optional">
-                  <input
-                    id="budget"
-                    type="text"
-                    value={form.budget}
-                    onChange={(event) => setField("budget", event.target.value)}
-                    placeholder="e.g. £500-£700"
-                    className={inputCls()}
-                  />
-                </FormField>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Service Style" htmlFor="serviceStyle">
-                  <select
-                    id="serviceStyle"
-                    value={form.serviceStyle}
-                    onChange={(event) => setField("serviceStyle", event.target.value as ContactFormValues["serviceStyle"])}
-                    className={inputCls()}
-                  >
-                    <option value="UNSURE">Not sure yet</option>
-                    <option value="PICKUP">Pickup trays</option>
-                    <option value="DELIVERY">Delivered catering</option>
-                    <option value="FULL_SERVICE">Full service event</option>
-                  </select>
-                </FormField>
-
-                <FormField label="Delivery Area / Postcode" htmlFor="deliveryArea" hint="Optional">
-                  <input
-                    id="deliveryArea"
-                    type="text"
-                    value={form.deliveryArea}
-                    onChange={(event) => setField("deliveryArea", event.target.value)}
-                    placeholder="e.g. Cardiff CF10"
-                    className={inputCls()}
-                  />
-                </FormField>
-              </div>
-
-              <FormField
-                label="Enquiry Details"
-                htmlFor="message"
-                required
-                hint="Tell us the menu, service format, and anything special"
-                error={errors.message}
-              >
-                <textarea
-                  id="message"
-                  rows={7}
-                  value={form.message}
-                  onChange={(event) => setField("message", event.target.value)}
-                  placeholder="We're hosting a party for 40 guests and would like mixed suya trays, jollof, and setup support..."
-                  className={`${inputCls(!!errors.message)} resize-y min-h-40`}
-                />
-              </FormField>
-
-              {submitError ? <p className="text-brand-red text-sm">{submitError}</p> : null}
-              {status ? <p className="text-green-400 text-sm">{status}</p> : null}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="btn-primary inline-flex items-center gap-2 px-5 py-3 text-sm disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                {submitting ? "Sending Enquiry..." : "Request Catering Quote"}
-              </button>
-            </form>
-          </section>
-
-          <aside className="card p-6 h-fit space-y-4">
-            <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest">
-              What to Include
-            </h2>
-            <ul className="space-y-3 text-sm text-gray-300">
-              <li>Preferred event date and guest count</li>
-              <li>Venue or delivery area</li>
-              <li>Pickup, delivery, or full-service support</li>
-              <li>Budget and menu expectations</li>
-            </ul>
-            <p className="text-xs text-gray-500">
-              Enquiries are now stored for the admin team and can be tracked, quoted, and closed from the catering dashboard.
-            </p>
+              ))}
+            </div>
           </aside>
         </div>
       </div>
