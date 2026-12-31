@@ -1,3 +1,4 @@
+import { LegalPageShell } from "@/components/LegalPageShell";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -7,11 +8,10 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicy() {
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
-      <h1 className="text-4xl font-bold text-brand-orange mb-2">Privacy Policy</h1>
-      <p className="text-gray-500 mb-8">Last updated: September 9, 2026</p>
+    <LegalPageShell eyebrow="Home of Suya" title="Privacy Policy" lastUpdated="September 9, 2026"
+      summary="How we handle your information when you visit our website or place an order.">
 
-      <div className="space-y-8 text-black">
+      <div className="space-y-8">
         {/* Introduction */}
         <section>
           <h2 className="text-2xl font-bold text-gray-900 mb-4">1. Introduction</h2>
@@ -26,7 +26,7 @@ export default function PrivacyPolicy() {
         <section>
           <h2 className="text-2xl font-bold text-gray-900 mb-4">2. Information We Collect</h2>
           
-          <h3 className="text-lg font-semibold text-brand-orange mb-2">2.1 Information You Provide</h3>
+          <h3 className="text-lg font-semibold text-[#991627] mb-2">2.1 Information You Provide</h3>
           <ul className="list-disc list-inside space-y-2 ml-4">
             <li>Name, email address, and phone number</li>
             <li>Delivery address and payment information</li>
@@ -35,7 +35,7 @@ export default function PrivacyPolicy() {
             <li>Account login credentials (for registered users)</li>
           </ul>
 
-          <h3 className="text-lg font-semibold text-brand-orange mb-2 mt-4">2.2 Information Collected Automatically</h3>
+          <h3 className="text-lg font-semibold text-[#991627] mb-2 mt-4">2.2 Information Collected Automatically</h3>
           <ul className="list-disc list-inside space-y-2 ml-4">
             <li>Browser type, IP address, and device information</li>
             <li>Pages visited, time spent on site, and referral source</li>
@@ -43,7 +43,7 @@ export default function PrivacyPolicy() {
             <li>Location data (if you permit it)</li>
           </ul>
 
-          <h3 className="text-lg font-semibold text-brand-orange mb-2 mt-4">2.3 Payment Information</h3>
+          <h3 className="text-lg font-semibold text-[#991627] mb-2 mt-4">2.3 Payment Information</h3>
           <p>
             Payment information (credit card, debit card) is processed by our payment provider
             (SumUp) and is not stored on our servers. We comply with PCI-DSS standards.
@@ -52,7 +52,7 @@ export default function PrivacyPolicy() {
 
         {/* How We Use Your Information */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">3. How We Use Your Information</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">3. How We Use Your Information</h2>
           <ul className="list-disc list-inside space-y-2 ml-4">
             <li>Process your bookings and deliver our services</li>
             <li>Send order confirmations and delivery notifications</li>
@@ -66,11 +66,11 @@ export default function PrivacyPolicy() {
 
         {/* Cookie Policy */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">4. Cookies and Tracking</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">4. Cookies and Tracking</h2>
           <p className="mb-4">
             We use cookies to enhance your browsing experience. You can manage your cookie
             preferences in our Cookie Consent banner. Learn more in our{" "}
-            <a href="/cookie-policy" className="text-brand-orange hover:text-orange-400 underline">
+            <a href="/cookie-policy" className="text-[#991627] hover:text-orange-400 underline">
               Cookie Policy
             </a>
             .
@@ -79,7 +79,7 @@ export default function PrivacyPolicy() {
 
         {/* Data Protection */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">5. Data Protection</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">5. Data Protection</h2>
           <p>
             We implement industry-standard security measures including encryption, secure
             authentication, and regular security audits. However, no method of transmission is
@@ -90,7 +90,7 @@ export default function PrivacyPolicy() {
 
         {/* Your Rights */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">6. Your Rights (GDPR/CCPA)</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">6. Your Rights (GDPR/CCPA)</h2>
           <ul className="list-disc list-inside space-y-2 ml-4">
             <li>Right to access your personal data</li>
             <li>Right to correct inaccurate data</li>
@@ -101,15 +101,15 @@ export default function PrivacyPolicy() {
           </ul>
           <p className="mt-4">
             To exercise these rights, please contact us at{" "}
-            <a href="mailto:privacy@homeofsuya.com" className="text-brand-orange hover:text-orange-400 underline">
-              privacy@homeofsuya.com
+            <a href="mailto:homeofsuya@gmail.com" className="text-[#991627] hover:text-orange-400 underline">
+              homeofsuya@gmail.com
             </a>
           </p>
         </section>
 
         {/* Third-Party Services */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">7. Third-Party Services</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">7. Third-Party Services</h2>
           <p>
             We may share your information with third parties for specific purposes:
           </p>
@@ -135,7 +135,7 @@ export default function PrivacyPolicy() {
 
         {/* Data Retention */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">8. Data Retention</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">8. Data Retention</h2>
           <ul className="list-disc list-inside space-y-2 ml-4">
             <li>Account data: Retained while you have an active account</li>
             <li>Booking history: Retained for 7 years (tax/legal compliance)</li>
@@ -147,22 +147,22 @@ export default function PrivacyPolicy() {
 
         {/* Contact Us */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">9. Contact Us</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">9. Contact Us</h2>
           <p>
             If you have questions about this Privacy Policy or our privacy practices, please
             contact us:
           </p>
-          <div className="mt-4 p-4 bg-gray-800 rounded-lg">
-            <p className="font-semibold text-white">Home of Suya</p>
-            <p>Email: <a href="mailto:privacy@homeofsuya.com" className="text-brand-orange hover:text-orange-400">privacy@homeofsuya.com</a></p>
-            <p>Phone: <a href="tel:+442920000000" className="text-brand-orange hover:text-orange-400">+44 (0)29 2000 0000</a></p>
+          <div className="mt-4 p-4 bg-[#faf6f0] rounded-lg">
+            <p className="font-semibold text-[#1c1410]">Home of Suya</p>
+            <p>Email: <a href="mailto:homeofsuya@gmail.com" className="text-[#991627] hover:text-orange-400">homeofsuya@gmail.com</a></p>
+            <p>Phone: <a href="tel:+447467767223" className="text-[#991627] hover:text-orange-400">0746 7767223</a></p>
             <p>Address: Cardiff, Wales, UK</p>
           </div>
         </section>
 
         {/* Policy Updates */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">10. Policy Updates</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">10. Policy Updates</h2>
           <p>
             We may update this Privacy Policy from time to time. Changes will be posted on this
             page with an updated "Last Updated" date. Continued use of our services after
@@ -175,12 +175,12 @@ export default function PrivacyPolicy() {
       <div className="mt-12 pt-8 border-t border-gray-700 text-center text-sm text-gray-500">
         <p>
           For our full Cookie Policy, please visit the{" "}
-          <a href="/cookie-policy" className="text-brand-orange hover:text-orange-400 underline">
+          <a href="/cookie-policy" className="text-[#991627] hover:text-orange-400 underline">
             Cookie Policy page
           </a>
           .
         </p>
       </div>
-    </div>
+    </LegalPageShell>
   );
 }

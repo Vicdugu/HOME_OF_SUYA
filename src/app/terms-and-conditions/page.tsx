@@ -1,3 +1,4 @@
+import { LegalPageShell } from "@/components/LegalPageShell";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -7,11 +8,10 @@ export const metadata: Metadata = {
 
 export default function TermsAndConditions() {
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
-      <h1 className="text-4xl font-bold text-brand-orange mb-2">Terms & Conditions</h1>
-      <p className="text-gray-500 mb-8">Last updated: September 2026</p>
+    <LegalPageShell eyebrow="Home of Suya" title="Terms & Conditions" lastUpdated="September 2026"
+      summary="Ordering, delivery, collection and refunds at Home of Suya.">
 
-      <div className="space-y-8 text-black">
+      <div className="space-y-8">
         {/* Section 1 */}
         <section>
           <h2 className="text-2xl font-bold text-gray-900 mb-4">1. Introduction</h2>
@@ -39,7 +39,7 @@ export default function TermsAndConditions() {
         <section>
           <h2 className="text-2xl font-bold text-gray-900 mb-4">3. Delivery Terms</h2>
 
-          <h3 className="text-lg font-semibold text-brand-orange mb-3">3.1 UK Nationwide Delivery (Evri Next Day Delivery)</h3>
+          <h3 className="text-lg font-semibold text-[#991627] mb-3">3.1 UK Nationwide Delivery (Evri Next Day Delivery)</h3>
           <ul className="list-disc list-inside space-y-2 ml-4 mb-4">
             <li>We ship nationwide using <strong>Evri Next Day Delivery</strong>.</li>
             <li>All orders must be placed in time and allow for 24hrs delivery window by Evri.</li>
@@ -49,7 +49,7 @@ export default function TermsAndConditions() {
             <li>Home of Suya is not responsible for delays caused by Evri, however we shall track all orders.</li>
           </ul>
 
-          <h3 className="text-lg font-semibold text-brand-orange mb-3">3.2 Cardiff & Same-City Delivery</h3>
+          <h3 className="text-lg font-semibold text-[#991627] mb-3">3.2 Cardiff & Same-City Delivery</h3>
           <ul className="list-disc list-inside space-y-2 ml-4 mb-4">
             <li>Same-city delivery is available within Cardiff and selected CF postcodes.</li>
             <li>Delivery times vary based on demand, traffic, and weather.</li>
@@ -57,7 +57,7 @@ export default function TermsAndConditions() {
             <li>If the driver cannot deliver due to incorrect details or no response, the order may be returned without refund.</li>
           </ul>
 
-          <h3 className="text-lg font-semibold text-brand-orange mb-3">3.3 Pickup</h3>
+          <h3 className="text-lg font-semibold text-[#991627] mb-3">3.3 Pickup</h3>
           <ul className="list-disc list-inside space-y-2 ml-4">
             <li>Customers may choose free pickup from our Cardiff location.</li>
             <li>Pickup times must be followed to ensure freshness and smooth service.</li>
@@ -66,14 +66,14 @@ export default function TermsAndConditions() {
 
         {/* Section 4 */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">4. Refunds & Returns</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">4. Refunds & Returns</h2>
 
-          <h3 className="text-lg font-semibold text-brand-orange mb-3">4.1 Food Items</h3>
+          <h3 className="text-lg font-semibold text-[#991627] mb-3">4.1 Food Items</h3>
           <p className="mb-4">
             Due to the nature of fresh food, <strong>we do not accept returns</strong>.
           </p>
 
-          <h3 className="text-lg font-semibold text-brand-orange mb-3">4.2 Refund Eligibility</h3>
+          <h3 className="text-lg font-semibold text-[#991627] mb-3">4.2 Refund Eligibility</h3>
           <p className="mb-3">Refunds may be issued only in the following situations:</p>
           <ul className="list-disc list-inside space-y-2 ml-4 mb-4">
             <li>The order was not delivered due to an error on our side.</li>
@@ -89,7 +89,7 @@ export default function TermsAndConditions() {
             <li>Missed deliveries due to customer unavailability.</li>
           </ul>
 
-          <h3 className="text-lg font-semibold text-brand-orange mb-3">4.3 Refund Process</h3>
+          <h3 className="text-lg font-semibold text-[#991627] mb-3">4.3 Refund Process</h3>
           <p>
             If eligible, refunds are processed within <strong>3–5 working days</strong> back to your 
             selected payment method.
@@ -98,7 +98,7 @@ export default function TermsAndConditions() {
 
         {/* Section 5 */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">5. Allergens & Food Safety</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">5. Allergens & Food Safety</h2>
           <p>
             Our products may contain peanuts, spices, and other allergens. Customers are responsible 
             for checking allergen information before ordering. Home of Suya is not liable for allergic 
@@ -108,7 +108,7 @@ export default function TermsAndConditions() {
 
         {/* Section 6 */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">6. Pricing & Payment</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">6. Pricing & Payment</h2>
           <p>
             All prices are listed in GBP (£). Payment must be completed at checkout before an order 
             is processed. Prices may change without prior notice.
@@ -117,7 +117,7 @@ export default function TermsAndConditions() {
 
         {/* Section 7 */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">7. Privacy</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">7. Privacy</h2>
           <p>
             We only use customer information for order processing, delivery, and communication. We do 
             not share your details with third parties except delivery partners.
@@ -126,30 +126,30 @@ export default function TermsAndConditions() {
 
         {/* Section 8 */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">8. Contact Information</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">8. Contact Information</h2>
           <p className="mb-4">For questions or support, contact us at:</p>
-          <div className="p-4 bg-gray-800 rounded-lg space-y-2">
+          <div className="p-4 bg-[#faf6f0] rounded-lg space-y-2">
             <p>
-              <strong className="text-white">Email:</strong>{" "}
-              <a href="mailto:homeofsuya@gmail.com" className="text-brand-orange hover:text-orange-400">
+              <strong className="text-[#1c1410]">Email:</strong>{" "}
+              <a href="mailto:homeofsuya@gmail.com" className="text-[#991627] hover:text-orange-400">
                 homeofsuya@gmail.com
               </a>
             </p>
             <p>
-              <strong className="text-white">Phone:</strong>{" "}
-              <a href="tel:07467767223" className="text-brand-orange hover:text-orange-400">
+              <strong className="text-[#1c1410]">Phone:</strong>{" "}
+              <a href="tel:07467767223" className="text-[#991627] hover:text-orange-400">
                 0746 7767223
               </a>
             </p>
             <p>
-              <strong className="text-white">Location:</strong> Cardiff, United Kingdom
+              <strong className="text-[#1c1410]">Location:</strong> Cardiff, United Kingdom
             </p>
           </div>
         </section>
 
         {/* Section 9 */}
         <section>
-          <h2 className="text-2xl font-bold text-white mb-4">9. Changes to Terms</h2>
+          <h2 className="text-2xl font-bold text-[#1c1410] mb-4">9. Changes to Terms</h2>
           <p>
             Home of Suya may update these Terms & Conditions at any time. Continued use of the website 
             means you accept the latest version.
@@ -161,16 +161,16 @@ export default function TermsAndConditions() {
       <div className="mt-12 pt-8 border-t border-gray-700 text-center text-sm text-gray-500">
         <p>
           For our Privacy Policy, please visit the{" "}
-          <a href="/privacy-policy" className="text-brand-orange hover:text-orange-400 underline">
+          <a href="/privacy-policy" className="text-[#991627] hover:text-orange-400 underline">
             Privacy Policy page
           </a>
           . For our Cookie Policy, please visit the{" "}
-          <a href="/cookie-policy" className="text-brand-orange hover:text-orange-400 underline">
+          <a href="/cookie-policy" className="text-[#991627] hover:text-orange-400 underline">
             Cookie Policy page
           </a>
           .
         </p>
       </div>
-    </div>
+    </LegalPageShell>
   );
 }

@@ -1,395 +1,420 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  ArrowRight,
-  User,
-  Phone,
-  Mail,
-  MapPin,
-  FileText,
+  CreditCard,
+  Lock,
+  MessageCircle,
+  Tag,
+  X,
+  AlertCircle,
 } from "lucide-react";
-import { useCart } from "@/context/CartContext";
-import { BookingOrderSummary } from "@/components/booking/BookingOrderSummary";
-import { PromoCodeInput } from "@/components/booking/PromoCodeInput";
-import { FormField, inputCls } from "@/components/ui/FormField";
+import { BookingStepper } from "@/components/BookingStepper";
+import { OrderSummaryCard } from "@/components/OrderSummaryCard";
+import { useRouter } from "next/navigation";
+import { useOrder } from "@/context/OrderContext";
+import { DELIVERY_OPTIONS, formatGBP } from "@/lib/business";
 import { trackClientEvent } from "@/lib/client-analytics";
-import { DEFAULT_DELIVERY_SETTINGS, type DeliverySettingsSnapshot } from "@/lib/delivery-settings";
-import { getDeliveryFee } from "@/lib/delivery-pricing";
-const STEPS = [
-  { n: 1, label: "Menu" },
-  { n: 2, label: "Date & Delivery" },
-  { n: 3, label: "Your Details" },
-  { n: 4, label: "Payment" },
-];
-
-interface FormValues {
-  name: string;
-  whatsapp: string;
-  email: string;
-  address: string;
-  notes: string;
-}
-
-type FormErrors = Partial<Record<keyof FormValues, string>>;
-
-function validate(form: FormValues, needsAddress: boolean, agreedToTerms: boolean): FormErrors {
-  const e: FormErrors = {};
-  if (!form.name.trim()) e.name = "Name is required";
-  if (!form.whatsapp.trim()) {
-    e.whatsapp = "WhatsApp number is required";
-  } else if (!/^[\d\s+\-().]{7,15}$/.test(form.whatsapp.trim())) {
-    e.whatsapp = "Enter a valid phone number";
-  }
-  if (!form.email.trim()) {
-    e.email = "Email address is required";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-    e.email = "Enter a valid email address";
-  }
-  if (needsAddress && !form.address.trim()) {
-    e.address = "Address is required for delivery";
-  }
-  return e;
-}
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { state, setCustomerDetails, totalItems, subtotal, setPromo } =
-    useCart();
-
-  // Redirect guards
-  const [settings, setSettings] = useState(DEFAULT_DELIVERY_SETTINGS);
-
+  const {
+    hydrated, items, booking, bookingReady, customer, setCustomer, promo,
+    applyPromoCode, removePromoCode, total, loadError,
+  } = useOrder();
+  const [checkingPromo, setCheckingPromo] = useState(false);
   useEffect(() => {
-    trackClientEvent("view_checkout_step", "checkout");
-    if (totalItems === 0) router.replace("/");
-    else if (!state.bookingDate || !state.timeSlot || !state.deliveryType)
-      router.replace("/book");
-  }, [totalItems, state.bookingDate, state.timeSlot, state.deliveryType, router]);
+    if (hydrated && !bookingReady) router.replace("/book");
+  }, [hydrated, bookingReady, router]);
+  useEffect(() => { trackClientEvent("view_checkout_step", "checkout"); }, []);
 
+  const deliveryInfo =
+    DELIVERY_OPTIONS.find((d) => d.id === booking.deliveryType) ??
+    DELIVERY_OPTIONS[0];
+  const [fullName, setFullName] = useState(customer?.fullName ?? "");
+  const [whatsapp, setWhatsapp] = useState(customer?.whatsapp ?? "");
+  const [email, setEmail] = useState(customer?.email ?? "");
+  const [addressLine, setAddressLine] = useState(customer?.addressLine ?? "");
+  const [city, setCity] = useState(
+    customer?.city ?? (booking.deliveryType === "CARDIFF" ? "Cardiff" : "")
+  );
+  const [postcode, setPostcode] = useState(customer?.postcode ?? "");
+  const [notes, setNotes] = useState(customer?.notes ?? "");
+  const [agreeTerms, setAgreeTerms] = useState(false);
+
+  const [promoInput, setPromoInput] = useState("");
+  const [promoFeedback, setPromoFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   useEffect(() => {
-    fetch("/api/delivery-settings")
-      .then((r) => r.json())
-      .then((data: DeliverySettingsSnapshot) => {
-        setSettings(data);
-        if (data.cardiffDeliveryEnabled === false && state.deliveryType === "CARDIFF") {
-          router.replace("/book");
-        }
-      })
-      .catch(() => {});
-  }, [router, state.deliveryType]);
+    if (formError) document.querySelector('[role="alert"]')?.scrollIntoView({ block: "center" });
+  }, [formError]);
+  const handleApplyPromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCheckingPromo(true);
+    const res = await applyPromoCode(promoInput);
+    setCheckingPromo(false);
+    setPromoFeedback(res);
+    if (res.ok) setPromoInput("");
+  };
 
-  const deliveryFee = getDeliveryFee(state.deliveryType, subtotal, settings);
-  const total = subtotal + deliveryFee - state.promoDiscount;
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
 
-  const needsAddress =
-    state.deliveryType === "CARDIFF" || state.deliveryType === "POSTAGE";
-
-  const [form, setForm] = useState<FormValues>({
-    name: state.customerName,
-    whatsapp: state.customerWhatsapp,
-    email: state.customerEmail,
-    address: state.customerAddress,
-    notes: state.customerNotes,
-  });
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [agreedToTerms, setAgreedToTerms] = useState(false);
-  const [termsError, setTermsError] = useState(false);
-
-  function set(field: keyof FormValues, value: string) {
-    setForm((f) => ({ ...f, [field]: value }));
-    if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
-  }
-
-  function handleSubmit() {
-    const e = validate(form, needsAddress, agreedToTerms);
-    setTermsError(!agreedToTerms);
-    
-    if (Object.keys(e).length > 0 || !agreedToTerms) {
-      setErrors(e);
-      // Scroll to first error
-      const first = document.querySelector("[data-error]");
-      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (items.length === 0) {
+      setFormError("Your order is empty. Please add dishes from the menu first.");
       return;
     }
-    setCustomerDetails({
-      name: form.name.trim(),
-      whatsapp: form.whatsapp.trim(),
-      email: form.email.trim(),
-      address: form.address.trim(),
-      notes: form.notes.trim(),
-    });
-    trackClientEvent("advance_to_payment", "checkout", {
-      hasEmail: Boolean(form.email.trim()),
-      needsAddress,
-    });
-    router.push("/payment");
-  }
+    if (!fullName.trim() || !whatsapp.trim() || !email.trim()) {
+      setFormError(
+        "Please complete your full name, WhatsApp number, and email address."
+      );
+      return;
+    }
+    if (deliveryInfo.requiresAddress && (!addressLine.trim() || !postcode.trim())) {
+      setFormError(
+        `Please enter your street address and postcode for ${deliveryInfo.label}.`
+      );
+      return;
+    }
+    if (!agreeTerms) {
+      setFormError("Please agree to our Terms & Conditions to continue.");
+      return;
+    }
 
-  if (totalItems === 0) return null;
+    if (booking.deliveryType === "CARDIFF" && !/^CF\d/i.test(postcode.trim())) {
+      setFormError("Please enter a Cardiff (CF) postcode.");
+      return;
+    }
+    if (!/^[\d\s+\-().]{7,20}$/.test(whatsapp.trim())) {
+      setFormError("Enter a valid WhatsApp number.");
+      return;
+    }
+    setSubmitting(true);
+    setCustomer({
+      fullName: fullName.trim(), whatsapp: whatsapp.trim(), email: email.trim(),
+      addressLine: addressLine.trim(), city: city.trim(), postcode: postcode.trim().toUpperCase(),
+      notes: notes.trim(),
+    });
+    trackClientEvent("advance_to_payment", "checkout", { hasEmail: true, needsAddress: deliveryInfo.requiresAddress });
+    router.push("/payment");
+  };
+
+  if (loadError) return <p className="p-12 text-center">Cannot load your order. <a className="underline" href="/checkout">Retry</a></p>;
+  if (!bookingReady) return null;
 
   return (
-    <main className="min-h-screen bg-white">
-      {/* ── Sticky header ───────────────────────────────────────── */}
-      <div className="bg-surface-dark border-b border-surface-border sticky top-0 z-20">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-          <Link
-            href="/book"
-            className="flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors text-sm shrink-0"
-          >
-            <ArrowLeft size={15} />
-            Date &amp; Delivery
-          </Link>
+    <main className="min-h-screen bg-[#faf6f0] pb-20">
+      <BookingStepper currentStep={3} />
 
-          <ol className="hidden sm:flex items-center gap-1">
-            {STEPS.map(({ n, label }) => {
-              const active = n === 3;
-              const done = n < 3;
-              return (
-                <li key={n} className="flex items-center gap-1">
-                  <span
-                    className={[
-                      "w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center",
-                      done
-                        ? "bg-brand-gold text-black"
-                        : active
-                        ? "bg-brand-red text-white"
-                        : "bg-surface-border text-gray-500",
-                    ].join(" ")}
-                  >
-                    {n}
-                  </span>
-                  <span
-                    className={`text-xs ${active ? "text-white" : "text-gray-500"}`}
-                  >
-                    {label}
-                  </span>
-                  {n < STEPS.length && (
-                    <span className="text-gray-700 text-xs mx-1">›</span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8 lg:pt-10">
+        <Link
+          href="/book"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#7a6759] transition-colors hover:text-[#b91c2e]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Date &amp; Delivery
+        </Link>
+        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-[#1c1410] sm:text-4xl">
+          Your Details
+        </h1>
+        <p className="mt-1.5 text-sm text-[#5c4a3e]">
+          How should we reach you with your live grill confirmation and updates?
+        </p>
 
-          <span className="text-gray-400 text-sm shrink-0 sm:hidden">
-            Step 3 of 4
-          </span>
-          <span className="hidden sm:block" />
-        </div>
-      </div>
+        <div className="mt-8 grid items-start gap-8 lg:grid-cols-12">
+          {/* Form Column */}
+          <div className="space-y-6 lg:col-span-8">
+            <form
+              onSubmit={handleSubmit}
 
-      {/* ── Body ─────────────────────────────────────────────────── */}
-      <div className="max-w-5xl mx-auto px-4 py-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* ── Form ───────────────────────────────────────────── */}
-          <div className="flex-1 space-y-8 min-w-0">
-            <div>
-              <h1 className="text-black font-black text-2xl md:text-3xl mb-1">
-                Your Details
-              </h1>
-              <p className="text-gray-400 text-sm">
-                How should we reach you about your order?
-              </p>
-            </div>
-
-            {/* ── Contact ──────────────────────────────────────── */}
-            <section className="card p-6 space-y-5">
-              <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest flex items-center gap-2">
-                <User size={14} />
-                Contact Details
-              </h2>
-
-              <FormField
-                label="Full Name"
-                htmlFor="name"
-                required
-                error={errors.name}
-              >
-                <div data-error={errors.name ? true : undefined}>
-                  <input
-                    id="name"
-                    type="text"
-                    value={form.name}
-                    onChange={(e) => set("name", e.target.value)}
-                    placeholder="e.g. Amina Hassan"
-                    autoComplete="name"
-                    className={inputCls(!!errors.name)}
-                  />
-                </div>
-              </FormField>
-
-              <FormField
-                label="WhatsApp Number"
-                htmlFor="whatsapp"
-                required
-                hint="We'll send order updates here"
-                error={errors.whatsapp}
-              >
+              className="space-y-6 rounded-3xl border border-[#e5d9c8] bg-white p-6 shadow-xs sm:p-8"
+            >
+              {formError && (
                 <div
-                  className="relative"
-                  data-error={errors.whatsapp ? true : undefined}
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-2xl border border-[#f5c2c7] bg-[#fff5f6] px-4 py-3 text-sm text-[#991627]"
                 >
-                  <Phone
-                    size={15}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
-                  />
-                  <input
-                    id="whatsapp"
-                    type="tel"
-                    value={form.whatsapp}
-                    onChange={(e) => set("whatsapp", e.target.value)}
-                    placeholder="+44 7700 000000"
-                    autoComplete="tel"
-                    className={`${inputCls(!!errors.whatsapp)} pl-9`}
-                  />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{formError}</span>
                 </div>
-              </FormField>
+              )}
 
-              <FormField
-                label="Email Address"
-                htmlFor="email"
-                required
-                hint="We'll send your booking confirmation here"
-                error={errors.email}
-              >
-                <div className="relative">
-                  <Mail
-                    size={15}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
-                  />
-                  <input
-                    id="email"
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => set("email", e.target.value)}
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    className={`${inputCls(!!errors.email)} pl-9`}
-                  />
-                </div>
-              </FormField>
-            </section>
-
-            {/* ── Delivery address (shown only if Cardiff/Postage) ── */}
-            {needsAddress && (
-              <section className="card p-6 space-y-5">
-                <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest flex items-center gap-2">
-                  <MapPin size={14} />
-                  Delivery Address
+              {/* Contact Info */}
+              <div>
+                <h2 className="font-display text-xl font-semibold text-[#1c1410]">
+                  Contact Details
                 </h2>
-
-                <FormField
-                  label="Full Address"
-                  htmlFor="address"
-                  required
-                  hint={
-                    state.deliveryType === "POSTAGE"
-                      ? "Include postcode — Evri delivery"
-                      : "Include postcode — Cardiff only"
-                  }
-                  error={errors.address}
-                >
-                  <div data-error={errors.address ? true : undefined}>
-                    <textarea
-                      id="address"
-                      rows={3}
-                      value={form.address}
-                      onChange={(e) => set("address", e.target.value)}
-                      placeholder={
-                        "123 High Street\nCardiff\nCF10 1AA"
-                      }
-                      autoComplete="street-address"
-                      className={`${inputCls(!!errors.address)} resize-none`}
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="fullName"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Full Name *
+                    </label>
+                    <input
+                      id="fullName"
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="e.g. Amina Hassan"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
                     />
                   </div>
-                </FormField>
-              </section>
-            )}
 
-            {/* ── Notes ────────────────────────────────────────── */}
-            <section className="card p-6 space-y-5">
-              <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest flex items-center gap-2">
-                <FileText size={14} />
-                Special Instructions
-              </h2>
+                  <div>
+                    <label
+                      htmlFor="whatsapp"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      WhatsApp Number *
+                    </label>
+                    <input
+                      id="whatsapp"
+                      type="tel"
+                      required
+                      value={whatsapp}
+                      onChange={(e) => setWhatsapp(e.target.value)}
+                      placeholder="+44 7700 000000"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                    <p className="mt-1 flex items-center gap-1 text-[11px] text-[#7a6759]">
+                      <MessageCircle className="h-3 w-3 text-[#1f7a4c]" />
+                      We&apos;ll send order &amp; pickup/dispatch updates here.
+                    </p>
+                  </div>
 
-              <FormField
-                label="Order Notes"
-                htmlFor="notes"
-                hint="Optional — allergy info, spice level, etc."
-              >
+                  <div>
+                    <label
+                      htmlFor="email"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                    >
+                      Email Address *
+                    </label>
+                    <input
+                      id="email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-[#7a6759]">
+                      Booking confirmation &amp; receipt emailed here.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Conditional Delivery Address */}
+              {hydrated && deliveryInfo.requiresAddress && (
+                <div className="border-t border-[#ece2d4] pt-6">
+                  <h2 className="font-display text-xl font-semibold text-[#1c1410]">
+                    {booking.deliveryType === "CARDIFF"
+                      ? "Cardiff Delivery Address"
+                      : "UK Mainland Postage Address"}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#6d5b4e]">
+                    {booking.deliveryType === "CARDIFF"
+                      ? "Please provide a valid Cardiff (CF) delivery address."
+                      : "Dispatched chilled via Evri Next-Day across UK mainland."}
+                  </p>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="addressLine"
+                        className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                      >
+                        Street Address &amp; House/Flat Number *
+                      </label>
+                      <input
+                        id="addressLine"
+                        type="text"
+                        required
+                        value={addressLine}
+                        onChange={(e) => setAddressLine(e.target.value)}
+                        placeholder="e.g. 24 Albany Road, Flat 2"
+                        className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="city"
+                        className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                      >
+                        Town / City *
+                      </label>
+                      <input
+                        id="city"
+                        type="text"
+                        required
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder="Cardiff"
+                        className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="postcode"
+                        className="block text-xs font-bold uppercase tracking-wider text-[#5c4a3e]"
+                      >
+                        UK Postcode *
+                      </label>
+                      <input
+                        id="postcode"
+                        type="text"
+                        required
+                        value={postcode}
+                        onChange={(e) => setPostcode(e.target.value)}
+                        placeholder="CF24 3LN"
+                        className="mt-1.5 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm uppercase text-[#1c1410] placeholder:normal-case placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Order Notes */}
+              <div className="border-t border-[#ece2d4] pt-6">
+                <label
+                  htmlFor="notes"
+                  className="block font-display text-xl font-semibold text-[#1c1410]"
+                >
+                  Special Instructions
+                </label>
+                <p className="mt-1 text-xs text-[#6d5b4e]">
+                  Optional — let us know your preferred spice level, onion
+                  preference, or any allergy details.
+                </p>
                 <textarea
                   id="notes"
                   rows={3}
-                  value={form.notes}
-                  onChange={(e) => set("notes", e.target.value)}
-                  placeholder="e.g. Extra spicy, no onions, nut allergy..."
-                  className={`${inputCls()} resize-none`}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. Extra spicy yaji on the side, no onions, delivery buzzer info..."
+                  className="mt-3 w-full rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-3 text-sm text-[#1c1410] placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
                 />
-              </FormField>
-            </section>
+              </div>
 
-            {/* ── Promo code ───────────────────────────────────── */}
-            <section className="card p-6 space-y-4">
-              <h2 className="text-brand-gold font-semibold text-xs uppercase tracking-widest flex items-center gap-2">
-                <span>🏷</span>
-                Promo Code
-              </h2>
-              <PromoCodeInput />
-            </section>
-
-            {/* ── Terms & Conditions ───────────────────────────── */}
-            <section className="card p-6 space-y-4">
-              <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  id="terms"
-                  checked={agreedToTerms}
-                  onChange={(e) => {
-                    setAgreedToTerms(e.target.checked);
-                    setTermsError(false);
-                  }}
-                  className="w-5 h-5 rounded border border-gray-600 bg-surface-dark text-brand-orange focus:ring-2 focus:ring-brand-orange focus:ring-offset-2 focus:ring-offset-brand-black cursor-pointer mt-0.5 shrink-0"
-                />
-                <label htmlFor="terms" className="cursor-pointer flex-1">
-                  <span className="text-sm text-gray-300">
+              {/* Terms & Submit */}
+              <div className="border-t border-[#ece2d4] pt-6">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox" required
+                    checked={agreeTerms}
+                    onChange={(e) => setAgreeTerms(e.target.checked)}
+                    className="mt-1 h-4 w-4 accent-[#b91c2e]"
+                  />
+                  <span className="text-xs leading-relaxed text-[#5c4a3e] sm:text-sm">
                     I agree to the{" "}
-                    <a
-                      href="/terms-and-conditions"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-brand-orange hover:text-orange-400 underline font-semibold"
+                    <Link
+                      href="/terms-and-conditions" target="_blank" rel="noopener noreferrer"
+                      className="font-semibold text-[#b91c2e] underline underline-offset-2"
                     >
-                      Terms & Conditions
-                    </a>
+                      Terms &amp; Conditions
+                    </Link>{" "}
+                    and acknowledge the allergen notice (peanuts &amp; dairy
+                    handled in our kitchen).
                   </span>
                 </label>
+
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="inline-flex items-center gap-2 text-xs text-[#6d5b4e]">
+                    <Lock className="h-4 w-4 text-[#1f7a4c]" />
+                    <span>Secure checkout powered by SumUp</span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={checkingPromo || submitting || !hydrated || items.length === 0}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#b91c2e] px-8 py-4 text-sm font-semibold text-white shadow-md transition-all hover:bg-[#991627] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-[#cbbba8] cursor-pointer"
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    <span>
+                      {submitting
+                        ? "Opening payment…"
+                        : `Continue to Payment (${formatGBP(total)})`}
+                    </span>
+                  </button>
+                </div>
               </div>
-              {termsError && (
-                <p className="text-red-500 text-sm">
-                  You must agree to the Terms & Conditions to continue
+            </form>
+
+            {/* Promo Code Card */}
+            <div className="rounded-3xl border border-[#e5d9c8] bg-white p-6 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Tag className="h-4 w-4 text-[#a86f1c]" />
+                  <h2 className="font-display text-lg font-semibold text-[#1c1410]">
+                    Promo Code
+                  </h2>
+                </div>
+              </div>
+
+              {promo ? (
+                <div className="mt-3 flex items-center justify-between rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-3 text-sm text-[#166534]">
+                  <span>
+                    <strong>{promo.code}</strong> applied — {promo.label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      removePromoCode();
+                      setPromoFeedback(null);
+                    }}
+                    aria-label="Remove promo code"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:underline cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleApplyPromo}
+                  className="mt-3 flex flex-col gap-2.5 sm:flex-row"
+                >
+                  <input
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value)}
+                    placeholder="Enter promo code"
+                    className="flex-1 rounded-xl border border-[#dfd2c0] bg-[#faf6f0] px-4 py-2.5 text-sm uppercase text-[#1c1410] placeholder:normal-case placeholder:text-[#9c8976] focus:border-[#b91c2e] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="submit" disabled={checkingPromo}
+                    className="rounded-xl bg-[#1c1410] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2a1f19] cursor-pointer"
+                  >
+                    {checkingPromo ? "Checking…" : "Apply"}
+                  </button>
+                </form>
+              )}
+
+              {promoFeedback && !promoFeedback.ok && (
+                <p
+                  className="mt-2 text-xs font-medium text-[#b91c2e]"
+                >
+                  {promoFeedback.message}
                 </p>
               )}
-            </section>
-
-            {/* ── Submit ───────────────────────────────────────── */}
-            <button
-              onClick={handleSubmit}
-              className="btn-primary w-full flex items-center justify-center gap-2 py-4 text-base"
-            >
-              Continue to Payment
-              <ArrowRight size={18} />
-            </button>
+            </div>
           </div>
 
-          {/* ── Sidebar ────────────────────────────────────────── */}
-          <aside className="lg:w-72 shrink-0">
-            <BookingOrderSummary deliveryFee={deliveryFee} total={total} />
-          </aside>
+          {/* Summary Column */}
+          <div className="lg:sticky lg:top-24 lg:col-span-4">
+            <OrderSummaryCard showBookingMeta showEditLinks />
+          </div>
         </div>
       </div>
     </main>

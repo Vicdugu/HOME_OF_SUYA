@@ -22,19 +22,19 @@ export default function TrackPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white flex flex-col items-center justify-center px-4">
+    <main className="min-h-[70vh] bg-[#faf6f0] flex flex-col items-center justify-center px-4">
       <div className="w-full max-w-md space-y-8">
         {/* Brand */}
         <div className="text-center space-y-2">
-          <Flame size={36} className="text-brand-gold mx-auto" />
+          <Flame size={36} className="text-[#915607] mx-auto" />
           <h1 className="text-gray-900 font-black text-2xl">Track Your Order</h1>
-          <p className="text-gray-400 text-sm">
+          <p className="text-[#6d5b4e] text-sm">
             Enter the reference from your booking confirmation
           </p>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="card p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="rounded-3xl bg-white border border-[#e5d9c8] p-6 space-y-4">
           <label htmlFor="ref" className="block text-sm font-medium text-gray-700">
             Booking Reference
           </label>
@@ -45,8 +45,8 @@ export default function TrackPage() {
             onChange={(e) => { setRef(e.target.value.toUpperCase()); setError(""); }}
             placeholder="MSS-ABC12345"
             autoComplete="off"
-            className="w-full bg-surface-dark border border-surface-border rounded-xl
-                       px-4 py-3 text-white placeholder-gray-600 font-mono tracking-wider
+            className="w-full bg-white border border-[#e5d9c8] rounded-xl
+                       px-4 py-3 text-[#1c1410] placeholder-gray-600 font-mono tracking-wider
                        text-sm focus:outline-none focus:ring-2 focus:ring-brand-red
                        focus:border-transparent transition-all"
           />
@@ -58,7 +58,7 @@ export default function TrackPage() {
         </form>
 
         <div className="text-center">
-          <Link href="/" className="flex items-center justify-center gap-1.5 text-gray-500 hover:text-white text-sm transition-colors">
+          <Link href="/" className="flex items-center justify-center gap-1.5 text-gray-500 hover:text-[#1c1410] text-sm transition-colors">
             <ArrowLeft size={14} />
             Back to Menu
           </Link>
